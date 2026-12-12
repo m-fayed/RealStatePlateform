@@ -10,6 +10,7 @@ import conversationsRoutes from './routes/conversations.routes.js';
 import uploadsRoutes from './routes/uploads.routes.js';
 import { PUBLIC_UPLOADS_DIR, readDocument } from './lib/uploads.js';
 import { requireAuth } from './middleware/auth.middleware.js';
+import prisma from './lib/prisma.js';
 
 const app = express();
 
@@ -34,8 +35,13 @@ app.use('/uploads', express.static(PUBLIC_UPLOADS_DIR, {
 }));
 app.get('/uploads/:filename', requireAuth, readDocument);
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Server is running' });
+app.get('/api/health', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', message: 'Server is running', database: 'ok' });
+  } catch {
+    res.status(503).json({ status: 'error', database: 'unavailable' });
+  }
 });
 
 app.use('/api/auth', authRoutes);

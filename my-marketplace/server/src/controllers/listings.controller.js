@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { serializeListing } from '../lib/serializers.js';
-import { resolveBoost, activeBoostRank } from '../lib/boost.js';
+import { resolveBoost } from '../lib/boost.js';
 import { spendCredits, InsufficientCreditsError } from '../lib/credits.js';
 
 const PROPERTY_TYPES = [
@@ -45,42 +46,52 @@ export async function listListings(req, res, next) {
       sort = 'newest',
     } = req.query;
 
-    const where = { status: 'active', moderationStatus: 'approved', broker: { status: 'active' } };
-    if (city) where.city = String(city);
-    if (property_type) where.propertyType = String(property_type);
-    if (offer_type) where.offerType = String(offer_type);
-    if (broker_id) where.brokerId = String(broker_id);
+    const conditions = [Prisma.sql`l."status" = 'active' AND l."moderationStatus" = 'approved' AND b."status" = 'active'`];
+    if (city) conditions.push(Prisma.sql`l."city" = ${String(city)}`);
+    if (property_type) conditions.push(Prisma.sql`l."propertyType" = ${String(property_type)}`);
+    if (offer_type) conditions.push(Prisma.sql`l."offerType" = ${String(offer_type)}`);
+    if (broker_id) conditions.push(Prisma.sql`l."brokerId" = ${String(broker_id)}`);
     if (min_price || max_price) {
-      where.price = {};
-      if (min_price) where.price.gte = Number(min_price);
-      if (max_price) where.price.lte = Number(max_price);
+      if (min_price) conditions.push(Prisma.sql`l."price" >= ${Number(min_price)}`);
+      if (max_price) conditions.push(Prisma.sql`l."price" <= ${Number(max_price)}`);
     }
     if (q) {
       const term = String(q);
-      where.OR = [
-        { title: { contains: term } },
-        { description: { contains: term } },
-        { area: { contains: term } },
-      ];
+      const pattern = `%${term}%`;
+      conditions.push(Prisma.sql`(l."title" LIKE ${pattern} OR l."description" LIKE ${pattern} OR l."area" LIKE ${pattern})`);
     }
 
-    const orderBy =
-      sort === 'price_asc' ? { price: 'asc' } :
-      sort === 'price_desc' ? { price: 'desc' } :
-      sort === 'oldest' ? { createdAt: 'asc' } :
-      { createdAt: 'desc' };
+    const requestedOrder =
+      sort === 'price_asc' ? Prisma.sql`l."price" ASC` :
+      sort === 'price_desc' ? Prisma.sql`l."price" DESC` :
+      sort === 'oldest' ? Prisma.sql`l."createdAt" ASC` :
+      Prisma.sql`l."createdAt" DESC`;
+    const now = Date.now();
 
+    // Apply boost tiers in SQL before LIMIT so older active boosts are not
+    // excluded by the requested sort's first 100 rows.
+    const ranked = await prisma.$queryRaw(Prisma.sql`
+      SELECT l."id"
+      FROM "Listing" AS l
+      INNER JOIN "User" AS b ON b."id" = l."brokerId"
+      WHERE ${Prisma.join(conditions, ' AND ')}
+      ORDER BY CASE
+        WHEN l."isFeatured" = 1 AND l."featureType" = 'premium' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 3
+        WHEN l."isFeatured" = 1 AND l."featureType" = 'top' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 2
+        WHEN l."isFeatured" = 1 AND l."featureType" = 'badge' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 1
+        ELSE 0
+      END DESC, ${requestedOrder}
+      LIMIT 100
+    `);
+    const rankedIds = ranked.map(({ id }) => id);
+    const rank = new Map(rankedIds.map((id, index) => [id, index]));
     const rows = await prisma.listing.findMany({
-      where,
-      orderBy,
-      include: { broker: { select: { id: true, name: true, phone: true } } },
-      take: 100,
+      where: { id: { in: rankedIds } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
 
-    // Stable secondary sort: keep Prisma's order within each boost tier.
-    // Tiers: premium (3) > top (2) > badge (1) > normal/expired (0).
-    const now = new Date();
-    rows.sort((a, b) => activeBoostRank(b, now) - activeBoostRank(a, now));
+    // Prisma's IN query does not preserve input order; restore the SQL ranking.
+    rows.sort((a, b) => rank.get(a.id) - rank.get(b.id));
 
     res.json({ success: true, listings: rows.map(serializeListing) });
   } catch (err) {
@@ -94,7 +105,7 @@ export async function getListing(req, res, next) {
     const { id } = req.params;
     const row = await prisma.listing.findFirst({
       where: { id, status: { not: 'deleted' }, moderationStatus: 'approved', broker: { status: 'active' } },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
     if (!row || row.status === 'deleted') {
       return res.status(404).json({ success: false, message: 'Listing not found' });
@@ -104,7 +115,7 @@ export async function getListing(req, res, next) {
     const updated = await prisma.listing.update({
       where: { id },
       data: { viewsCount: { increment: 1 } },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
 
     res.json({ success: true, listing: serializeListing(updated) });
@@ -150,7 +161,7 @@ export async function createListing(req, res, next) {
           images: JSON.stringify(data.images || []),
           adLicenseNo,
         },
-        include: { broker: { select: { id: true, name: true, phone: true } } },
+        include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
       });
       return { created, creditsRemaining };
     });
@@ -206,7 +217,7 @@ export async function updateListing(req, res, next) {
     const updated = await prisma.listing.update({
       where: { id },
       data,
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
 
     res.json({ success: true, listing: serializeListing(updated) });
@@ -221,7 +232,7 @@ export async function listMyListings(req, res, next) {
     const rows = await prisma.listing.findMany({
       where: { brokerId: req.user.id, status: { not: 'deleted' } },
       orderBy: { createdAt: 'desc' },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
     res.json({ success: true, listings: rows.map(serializeListing) });
   } catch (error) { next(error); }
@@ -285,7 +296,7 @@ export async function boostListing(req, res, next) {
           featureType: option.type,
           featuredUntil,
         },
-        include: { broker: { select: { id: true, name: true, phone: true } } },
+        include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
       });
       return { updated, creditsRemaining };
     });

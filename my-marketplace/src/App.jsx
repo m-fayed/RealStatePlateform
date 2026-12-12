@@ -12,6 +12,9 @@ import AdminPanel from './pages/AdminPanel';
 import BuyCredits from './pages/BuyCredits';
 import ChatPage from './pages/ChatPage';
 import Inbox from './pages/Inbox';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
+import Contact from './pages/Contact';
 
 // Components
 import Navbar from './components/Navbar';
@@ -35,7 +38,7 @@ function Footer() {
               <span className="text-lg font-extrabold text-slate-900">عقاري</span>
             </Link>
             <p className="mt-3 max-w-xs text-sm text-slate-500">
-              منصة التسويق العقاري الموثوق في مصر — مسوقون مرخصون رسمياً وكل إعلان مربوط برخصة.
+              منصة التسويق العقاري في مصر — حسابات مسوقين تُراجَع من الإدارة قبل التفعيل.
             </p>
           </div>
 
@@ -61,9 +64,9 @@ function Footer() {
           <div>
             <h3 className="eyebrow">عن المنصة</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><span className="text-slate-600">الشروط والاتفاقية</span></li>
-              <li><span className="text-slate-600">سياسة الخصوصية</span></li>
-              <li><span className="text-slate-600">تواصل معنا</span></li>
+              <li><Link to="/terms" className="text-slate-600 transition hover:text-slate-900">الشروط والاتفاقية</Link></li>
+              <li><Link to="/privacy" className="text-slate-600 transition hover:text-slate-900">سياسة الخصوصية</Link></li>
+              <li><Link to="/contact" className="text-slate-600 transition hover:text-slate-900">تواصل معنا</Link></li>
             </ul>
           </div>
         </div>
@@ -91,6 +94,9 @@ function AppContent() {
       <main className="flex-1">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/contact" element={<Contact />} />
           <Route
             path="/credits"
             element={

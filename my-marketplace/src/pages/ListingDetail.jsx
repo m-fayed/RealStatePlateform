@@ -271,12 +271,12 @@ export default function ListingDetail() {
                   </div>
                   <div>
                     <p className="font-semibold text-slate-900">{listing.broker_name}</p>
-                    <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                    {listing.broker?.is_approved === true && <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
-                      مسوق موثق
-                    </p>
+                      مراجَع من الإدارة
+                    </p>}
                   </div>
                 </div>
 
@@ -296,7 +296,7 @@ export default function ListingDetail() {
               </div>
             </div>
 
-            <div className="card p-5">
+            {listing.moderation_status === 'approved' && <div className="card p-5">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -305,13 +305,13 @@ export default function ListingDetail() {
                   </svg>
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">إعلان موثق رسمياً</p>
+                  <p className="font-semibold text-slate-900">إعلان مراجَع من الإدارة</p>
                   <p className="mt-1 truncate text-xs text-slate-500">
                     رقم الرخصة: <span className="font-mono">{listing.ad_license_no}</span>
                   </p>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         </aside>
       </div>

@@ -140,7 +140,7 @@ export async function listTransactions(req, res, next) {
     const rows = await prisma.transaction.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
 
     res.json({ success: true, transactions: rows.map(serializeTransaction) });
@@ -272,7 +272,7 @@ export async function listModerationListings(_req, res, next) {
   try {
     const rows = await prisma.listing.findMany({
       where: { status: { not: 'deleted' } }, orderBy: { createdAt: 'desc' },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
     res.json({ success: true, listings: rows.map(serializeListing) });
   } catch (error) { next(error); }

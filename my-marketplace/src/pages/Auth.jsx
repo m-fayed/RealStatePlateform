@@ -140,12 +140,12 @@ export default function Auth() {
 
           <h1 className="mt-10 text-balance text-4xl font-extrabold leading-[1.15] text-slate-900 lg:text-[2.75rem]">
             انضمّ إلى أكبر شبكة من
-            <span className="text-brand-700"> المسوقين العقاريين الموثقين </span>
+            <span className="text-brand-700"> المسوقين العقاريين </span>
             في مصر.
           </h1>
 
           <p className="mt-5 max-w-md text-base text-slate-600">
-            رخص رسمية موثقة، إعلانات بدون وهم، وتواصل آمن بين الباحث والمسوق — مكان واحد لكل احتياجاتك العقارية.
+            مراجعة إدارية لحسابات المسوقين، وإعلانات تُراجَع قبل النشر، وتواصل مباشر بين الباحث والمسوق — مكان واحد لكل احتياجاتك العقارية.
           </p>
 
           <ul className="mt-8 space-y-3.5">

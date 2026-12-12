@@ -6,6 +6,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import jwt from 'jsonwebtoken';
+import { serializeBrokerPublic } from './lib/serializers.js';
 
 test('listing ownership, moderation, suspension and paginated read receipts', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-workflows-'));
@@ -43,6 +44,14 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       return { status: response.status, body: await response.json() };
     };
     const moderate = (id, action) => request('PATCH', `/admin/listings/${id}/moderation`, admin, { action, reason: 'Reviewed' });
+    await t.test('public broker payload exposes only a boolean approval flag', async () => {
+      const response = await request('GET', `/brokers/${broker.id}`);
+      assert.equal(response.status, 200);
+      assert.equal(response.body.broker.is_approved, true);
+      assert.equal('status' in response.body.broker, false);
+      assert.equal(serializeBrokerPublic(pending).is_approved, false);
+      assert.equal('status' in serializeBrokerPublic(pending), false);
+    });
     let listing;
     await t.test('create/edit/status preserve ownership, photos and moderation', async () => {
       const created = await request('POST', '/listings', broker, { title: 'Test property', property_type: 'apartment', offer_type: 'sale', city: 'Cairo', price: 100, images: ['https://example.com/property.png'] });
@@ -97,6 +106,45 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.equal((await request('PATCH', `/admin/brokers/${pending.id}/suspension`, admin, { suspended: false })).status, 409);
       assert.equal((await request('PATCH', `/admin/brokers/${broker.id}/suspension`, admin, { suspended: false })).status, 200);
       assert.equal((await request('GET', '/listings')).body.listings.length, 1);
+    });
+    await t.test('database boost ranking includes an old listing beyond the newest 100', async () => {
+      const newest = new Date('2026-12-01T00:00:00.000Z');
+      await prisma.listing.createMany({
+        data: Array.from({ length: 100 }, (_, index) => ({
+          id: `new-unboosted-${index}`,
+          brokerId: broker.id,
+          title: `New unboosted ${index}`,
+          propertyType: 'apartment',
+          offerType: 'sale',
+          price: 200 + index,
+          city: 'Cairo',
+          adLicenseNo: 'TEST',
+          moderationStatus: 'approved',
+          createdAt: new Date(newest.getTime() + index * 1000),
+        })),
+      });
+      const oldBoosted = await prisma.listing.create({ data: {
+        id: 'old-active-boost',
+        brokerId: broker.id,
+        title: 'Old boosted listing',
+        propertyType: 'apartment',
+        offerType: 'sale',
+        price: 100,
+        city: 'Cairo',
+        adLicenseNo: 'TEST',
+        moderationStatus: 'approved',
+        isFeatured: true,
+        featureType: 'premium',
+        featuredUntil: new Date('2099-01-01T00:00:00.000Z'),
+        createdAt: new Date('2020-01-01T00:00:00.000Z'),
+      } });
+
+      const response = await request('GET', '/listings');
+      assert.equal(response.status, 200);
+      assert.equal(response.body.listings.length, 100);
+      assert.equal(response.body.listings[0].id, oldBoosted.id);
+      assert.ok(response.body.listings.some((row) => row.id === oldBoosted.id));
+      assert.equal(response.body.listings[0].broker.is_approved, true);
     });
     await t.test('cursor pages are stable, isolated and mark only incoming returned messages read', async () => {
       const created = await request('POST', '/conversations', buyer, { listing_id: listing.id });

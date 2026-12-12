@@ -17,7 +17,7 @@ export async function getBrokerProfile(req, res, next) {
     const listings = await prisma.listing.findMany({
       where: { brokerId: id, status: 'active', moderationStatus: 'approved' },
       orderBy: { createdAt: 'desc' },
-      include: { broker: { select: { id: true, name: true, phone: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
 
     const serialized = listings.map(serializeListing);

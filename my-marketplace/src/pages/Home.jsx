@@ -16,8 +16,8 @@ const QUICK_TYPES = [
 ];
 
 const TRUST_ITEMS = [
-  { icon: '🛡️', label: 'مسوقون مرخصون', value: '100%' },
-  { icon: '✅', label: 'إعلانات موثقة', value: 'كل إعلان' },
+  { icon: '🛡️', label: 'مسوقون تُراجَع حساباتهم', value: 'مراجعة إدارية' },
+  { icon: '✅', label: 'إعلانات تُراجَع قبل النشر', value: 'مراجعة إدارية' },
   { icon: '⚡', label: 'تواصل مباشر', value: 'فوري' },
   { icon: '🇪🇬', label: 'تغطية', value: 'كل مصر' }
 ];
@@ -108,7 +108,7 @@ export default function Home() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90 ring-1 ring-inset ring-white/20 backdrop-blur">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              ١٠٠٪ إعلانات موثقة • مسوقون مرخصون
+              مسوقون تُراجَع حساباتهم • إعلانات تُراجَع قبل النشر
             </span>
 
             <h1 className="heading-hero mt-5 text-balance text-white">
@@ -120,7 +120,7 @@ export default function Home() {
             </h1>
 
             <p className="mt-5 max-w-xl text-base text-white/80 sm:text-lg">
-              منصة التسويق العقاري الوحيدة في مصر التي تضمن أن كل مسوق موثق رسمياً وكل إعلان مربوط برخصة حكومية.
+              منصة تسويق عقاري تراجع حسابات المسوقين وإعلاناتهم قبل النشر، لتواصل أوضح بين الباحث والمسوق.
             </p>
 
             {/* Search bar */}

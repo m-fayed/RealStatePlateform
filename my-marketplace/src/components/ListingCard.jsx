@@ -99,13 +99,15 @@ export default function ListingCard({ listing, onClick }) {
           )}
         </div>
 
-        {/* Verified ribbon */}
+        {/* Admin review ribbon */}
+        {listing.broker?.is_approved === true && (
         <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-emerald-700 backdrop-blur-md">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
-          موثق
+          مراجَع من الإدارة
         </div>
+        )}
 
         {/* Chat button — hidden for the listing owner */}
         {canChat && (

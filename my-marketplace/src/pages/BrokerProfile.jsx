@@ -74,12 +74,12 @@ export default function BrokerProfile() {
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-3">
                 <h1 className="heading-page">{broker.name}</h1>
-                <span className="badge-success">
+                {broker.is_approved === true && <span className="badge-success">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
-                  مسوق موثق
-                </span>
+                  مراجَع من الإدارة
+                </span>}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600">

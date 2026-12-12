@@ -48,6 +48,13 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       }, ...(body ? { body: JSON.stringify(body) } : {}) });
       return { status: response.status, body: await response.json() };
     };
+    await t.test('health endpoint confirms database connectivity', async () => {
+      const response = await request('GET', '/health');
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body, {
+        status: 'ok', message: 'Server is running', database: 'ok',
+      });
+    });
     const balance = async () => (await prisma.user.findUniqueOrThrow({ where: { id: broker.id } })).listingCredits;
     await t.test('login hashes, status checks, JWT validity and role enforcement', async () => {
       const loggedIn = await request('POST', '/auth/login', null, { phone: broker.phone, password: 'BrokerPass9!' });
