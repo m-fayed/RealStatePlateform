@@ -50,8 +50,10 @@ npx prisma migrate deploy
 npm run seed
 ```
 
-Seed creates or updates the admin matching `ADMIN_PHONE`, including its password;
-it is an explicit administrative action, not part of normal startup or CI.
+Seed creates the admin matching `ADMIN_PHONE` only if that phone does not exist;
+existing accounts and passwords are preserved. If the listings table is empty,
+it creates three approved, active demo listings using an active broker, or creates
+a demo broker if none exists. It never deletes existing data.
 
 Run in two terminals, both initially at `my-marketplace/`:
 
@@ -128,6 +130,59 @@ warning; Vite may report a non-fatal bundle-size warning.
 
 GitHub Actions runs both lint commands and both test suites on pushes and pull
 requests. Passing local tests does not mean the hosted workflow has already run.
+
+## Demo Deployment
+
+1. Push the reviewed project to a Git repository connected to Render and Vercel.
+   In Render, create a **Blueprint**, select that repository and use the
+   repository-root `render.yaml`. It defines one free Node web service with root directory `my-marketplace/server`,
+   build command `npm install && npx prisma generate`, and start command
+   `npx prisma migrate deploy && node prisma/seed.js && node src/index.js`.
+2. Set every `sync: false` variable when Render prompts: `JWT_SECRET`,
+   `CORS_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD`, `ADMIN_PHONE`.
+   Use a cryptographically random JWT secret of at least 32 characters and a valid
+   admin email. The admin password must be 12–72 characters with uppercase and
+   lowercase letters, a digit and a symbol; placeholder passwords are rejected.
+   Initially set `CORS_ORIGIN` to `http://localhost:5173`; replace it with the
+   Vercel URL in step 4. Apply the Blueprint, wait for deployment and copy the
+   service's HTTPS URL. Render supplies `PORT` automatically. The Blueprint sets
+   `DATABASE_URL=file:./demo.db`, `NODE_ENV=production` and
+   `ENABLE_MOCK_PAYMENTS=false`; uploads use `server/uploads` by default.
+3. Import the same repository into Vercel. Set Root Directory to `my-marketplace`,
+   framework preset to **Vite**, build command to `npm run build`,
+   and output directory to `dist`. Set `VITE_API_URL` to the Render HTTPS URL
+   followed by `/api` (for example `https://<service>.onrender.com/api`) before
+   deploying. `vercel.json` serves existing files first and falls back to
+   `/index.html` for client-side routes.
+4. Copy the deployed Vercel HTTPS URL, set `CORS_ORIGIN` on Render to that exact
+   origin without a trailing slash, and redeploy the Render service. Open the
+   Vercel site and verify the listings and login. Frontend environment changes
+   require a new Vercel deployment because Vite reads them at build time.
+
+Demo admin login uses the phone in `ADMIN_PHONE` and password in `ADMIN_PASSWORD`;
+the account's name and email come from `ADMIN_NAME` and `ADMIN_EMAIL`. These
+credentials apply when the account is first created; rerunning seed preserves an
+existing account, including its password.
+
+When the listings table is empty, seed creates these approved, active examples
+(prices in EGP; rent is monthly), with no uploaded images:
+
+| Title | Price | City | Area |
+| --- | ---: | --- | --- |
+| شقة للبيع في التجمع الخامس | 4,500,000 | القاهرة | التجمع الخامس |
+| شقة للإيجار في سموحة | 18,000 | الإسكندرية | سموحة |
+| فيلا للبيع في الشيخ زايد | 12,500,000 | الجيزة | الشيخ زايد |
+
+If there is no active broker, seed creates `مكتب عقاري التجريبي` with the synthetic
+phone `+200000000000`, role `broker`, status `active`, license `DEMO-BROKER` and
+a random password that is never printed. An existing account with that phone is
+preserved and causes the seed to stop rather than overwrite it.
+
+**Free-tier limits:** the Render server sleeps when idle, so the first request
+after inactivity can be slow. SQLite data resets on redeploy and is reseeded
+automatically by the start command. Free Render storage is ephemeral; uploaded
+files are also lost on redeploy, and restarts can discard local data. This demo
+configuration has no persistent disk.
 
 ## Deployment limits
 
