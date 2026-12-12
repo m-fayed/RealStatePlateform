@@ -109,7 +109,7 @@ model Message {
 // A broker's request to top up listing credits. One row per purchase attempt.
 //
 // Payment methods tailored for Egypt:
-//   - "vodafone_cash" — real, manual: broker transfers to our wallet, enters
+//   - "vodafone_cash" / "instapay" — manual: broker transfers to our account, enters
 //     their sending number (+ optional receipt), status stays "pending" until
 //     an admin verifies the transfer and approves. Approval grants the credits.
 //   - "card" / "fawry" — mock sandbox: no real processor, confirmed instantly
@@ -125,9 +125,9 @@ model Transaction {
   packageId       String    // snapshot of the package id, e.g. "small" | "medium" | "large"
   amount          Float     // EGP charged for the package
   credits         Int       // listing credits to grant on completion
-  method          String    // "vodafone_cash" | "card" | "fawry"
+  method          String    // "vodafone_cash" | "instapay" | "card" | "fawry"
   status          String    @default("pending") // "pending" | "completed" | "rejected"
-  senderNumber    String?   // vodafone_cash — wallet number the broker transferred from
+  senderNumber    String?   // manual methods — wallet/account identifier the broker transferred from
   receiptUrl      String?   // optional uploaded transfer screenshot
   rejectionReason String?   // filled when an admin rejects the request
   reviewedById    String?   // admin who approved/rejected (null for instant sandbox)

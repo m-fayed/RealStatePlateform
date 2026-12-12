@@ -38,20 +38,25 @@ export const CREDIT_PACKAGES = {
 export const PACKAGE_IDS = Object.keys(CREDIT_PACKAGES);
 
 // Payment methods, tailored for the Egyptian market.
-//   vodafone_cash — real, manual. Broker transfers to our wallet and we verify
-//                   the transfer by hand; credits are granted only once an admin
-//                   approves the pending request.
+//   vodafone_cash / instapay — manual. Broker transfers to our account and we
+//                   verify by hand; credits are granted only after admin approval.
 //   card / fawry  — mock sandbox. No real processor is wired yet; these confirm
 //                   instantly so the end-to-end flow can be tested without a
 //                   payment gateway. `instant: true` marks that behaviour.
 export const PAYMENT_METHODS = {
   vodafone_cash: { instant: false },
+  instapay: { instant: false },
   card: { instant: true },
   fawry: { instant: true },
 };
 
 export const PAYMENT_METHOD_IDS = Object.keys(PAYMENT_METHODS);
 
-// Our Vodafone Cash wallet brokers transfer to. Surfaced to the client via
-// GET /api/credits/packages so the number lives in one place.
-export const VODAFONE_CASH_WALLET = '01066329241';
+export const MANUAL_PAYMENT_CONFIG = {
+  vodafone_cash: () => process.env.VODAFONE_CASH_WALLET?.trim() || '',
+  instapay: () => process.env.INSTAPAY_ACCOUNT?.trim() || '',
+};
+
+export function isManualPaymentConfigured(method) {
+  return Boolean(MANUAL_PAYMENT_CONFIG[method]?.());
+}

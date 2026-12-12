@@ -10,7 +10,7 @@ import jwt from 'jsonwebtoken';
 
 test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-api-'));
-  const previous = Object.fromEntries(['DATABASE_URL', 'JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS'].map((key) => [key, process.env[key]]));
+  const previous = Object.fromEntries(['DATABASE_URL', 'JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS', 'VODAFONE_CASH_WALLET', 'INSTAPAY_ACCOUNT'].map((key) => [key, process.env[key]]));
   let prisma;
   let server;
   try {
@@ -26,6 +26,8 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
     process.env.JWT_SECRET = 'isolated-api-test-secret';
     process.env.NODE_ENV = 'production';
     process.env.ENABLE_MOCK_PAYMENTS = 'true';
+    process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+    process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
     prisma = (await import('./lib/prisma.js')).default;
     const password = await bcrypt.hash('BrokerPass9!', 4);
     const account = (name, role, status = 'active') => prisma.user.create({ data: { name, phone: name, password, role, status, adLicense: 'TEST' } });
@@ -70,7 +72,9 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
     });
     await t.test('production rejects mock payments with no transactions or credits', async () => {
       const pricing = await request('GET', '/credits/packages', bearer(broker));
-      assert.deepEqual(pricing.body.methods, ['vodafone_cash']);
+      assert.deepEqual(pricing.body.methods, ['vodafone_cash', 'instapay']);
+      assert.equal(pricing.body.vodafone_cash_wallet, 'test-vodafone-wallet');
+      assert.equal(pricing.body.instapay_account, 'test-instapay-account');
       for (const method of ['card', 'fawry']) {
         const response = await request('POST', '/credits/purchase', bearer(broker), { package: 'large', method });
         assert.equal(response.status, 403);
@@ -79,6 +83,49 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       }
       assert.equal(await balance(), 0);
       assert.equal(await prisma.transaction.count(), 0);
+    });
+    await t.test('manual methods are hidden and rejected when their accounts are unconfigured', async () => {
+      delete process.env.VODAFONE_CASH_WALLET;
+      delete process.env.INSTAPAY_ACCOUNT;
+      const pricing = await request('GET', '/credits/packages', bearer(broker));
+      assert.deepEqual(pricing.body.methods, []);
+      assert.equal('vodafone_cash_wallet' in pricing.body, false);
+      assert.equal('instapay_account' in pricing.body, false);
+      for (const method of ['vodafone_cash', 'instapay']) {
+        const response = await request('POST', '/credits/purchase', bearer(broker), {
+          package: 'small', method,
+        });
+        assert.equal(response.status, 400);
+        assert.equal(response.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
+      }
+      assert.equal(await prisma.transaction.count(), 0);
+
+      process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+      const vodafoneOnly = await request('GET', '/credits/packages', bearer(broker));
+      assert.deepEqual(vodafoneOnly.body.methods, ['vodafone_cash']);
+      assert.equal(vodafoneOnly.body.vodafone_cash_wallet, 'test-vodafone-wallet');
+      assert.equal('instapay_account' in vodafoneOnly.body, false);
+      const unavailableInstaPay = await request('POST', '/credits/purchase', bearer(broker), {
+        package: 'small', method: 'instapay',
+      });
+      assert.equal(unavailableInstaPay.status, 400);
+      assert.equal(unavailableInstaPay.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
+
+      delete process.env.VODAFONE_CASH_WALLET;
+      process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
+      const instapayOnly = await request('GET', '/credits/packages', bearer(broker));
+      assert.deepEqual(instapayOnly.body.methods, ['instapay']);
+      assert.equal(instapayOnly.body.instapay_account, 'test-instapay-account');
+      assert.equal('vodafone_cash_wallet' in instapayOnly.body, false);
+      const unavailableVodafone = await request('POST', '/credits/purchase', bearer(broker), {
+        package: 'small', method: 'vodafone_cash',
+      });
+      assert.equal(unavailableVodafone.status, 400);
+      assert.equal(unavailableVodafone.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
+      assert.equal(await prisma.transaction.count(), 0);
+
+      process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+      process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
     });
     await t.test('manual approval grants once; rejection grants nothing; history stays private', async () => {
       assert.equal((await request('POST', '/credits/purchase', bearer(broker), { package: 'small', method: 'vodafone_cash' })).status, 400);
@@ -100,12 +147,30 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       assert.equal((await request('GET', '/credits/transactions', bearer(otherBroker))).body.transactions.length, 0);
       assert.equal((await request('GET', '/credits/transactions', bearer(broker))).body.transactions.length, 2);
     });
+    await t.test('InstaPay stays pending until approval; rejection grants no credits', async () => {
+      const purchase = await request('POST', '/credits/purchase', bearer(broker), {
+        package: 'small', method: 'instapay', sender_number: 'test-sender-account',
+      });
+      assert.equal(purchase.status, 201);
+      assert.equal(purchase.body.status, 'pending');
+      assert.equal(purchase.body.transaction.method, 'instapay');
+      assert.equal(await balance(), 5);
+      assert.equal((await request('PATCH', `/admin/transactions/${purchase.body.transaction.id}/approve`, bearer(admin))).status, 200);
+      assert.equal(await balance(), 10);
+
+      const rejected = await request('POST', '/credits/purchase', bearer(broker), {
+        package: 'medium', method: 'instapay', sender_number: 'test-sender-account',
+      });
+      assert.equal(rejected.status, 201);
+      assert.equal((await request('PATCH', `/admin/transactions/${rejected.body.transaction.id}/reject`, bearer(admin), { reason: 'Not received' })).status, 200);
+      assert.equal(await balance(), 10);
+    });
     await t.test('explicit development mocks still work without affecting production guard', async () => {
       process.env.NODE_ENV = 'development';
       for (const method of ['card', 'fawry']) {
         assert.equal((await request('POST', '/credits/purchase', bearer(broker), { package: 'small', method })).status, 201);
       }
-      assert.equal(await balance(), 15);
+      assert.equal(await balance(), 20);
       process.env.NODE_ENV = 'production';
     });
     await t.test('nonparticipants cannot inspect, send, or mark private messages read', async () => {

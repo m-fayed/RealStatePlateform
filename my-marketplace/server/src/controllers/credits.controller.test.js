@@ -5,7 +5,12 @@ import prisma from '../lib/prisma.js';
 import { getPackages, purchaseCredits } from './credits.controller.js';
 
 test('mock payments fail closed; Vodafone Cash still awaits review', async () => {
-  const originalEnv = { NODE_ENV: process.env.NODE_ENV, ENABLE_MOCK_PAYMENTS: process.env.ENABLE_MOCK_PAYMENTS };
+  const originalEnv = {
+    NODE_ENV: process.env.NODE_ENV,
+    ENABLE_MOCK_PAYMENTS: process.env.ENABLE_MOCK_PAYMENTS,
+    VODAFONE_CASH_WALLET: process.env.VODAFONE_CASH_WALLET,
+    INSTAPAY_ACCOUNT: process.env.INSTAPAY_ACCOUNT,
+  };
   const originalCreate = prisma.transaction.create;
   const originalUpdate = prisma.user.update;
   const originalTransaction = prisma.$transaction;
@@ -29,6 +34,8 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async () =>
   });
   const next = (error) => { throw error; };
   try {
+    delete process.env.VODAFONE_CASH_WALLET;
+    delete process.env.INSTAPAY_ACCOUNT;
     for (const [environment, flag] of [
       ['production', 'true'], ['production', 'false'],
       ['development', 'false'], ['development', 'TRUE'], ['test', 'true'],
@@ -41,7 +48,7 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async () =>
       const config = response();
       getPackages({}, config);
       assert.equal(config.body.mock_payments_enabled, false);
-      assert.deepEqual(config.body.methods, ['vodafone_cash']);
+      assert.deepEqual(config.body.methods, []);
       for (const method of ['card', 'fawry']) {
         const res = response();
         await purchaseCredits({ user: { id: 'broker' }, body: { package: 'small', method } }, res, next);
@@ -52,6 +59,17 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async () =>
     }
     assert.equal(warnings.length, 12);
     assert.deepEqual(writes, []);
+
+    const unavailable = response();
+    await purchaseCredits({ user: { id: 'broker' }, body: {
+      package: 'small', method: 'vodafone_cash', sender_number: 'test-sender-account',
+    } }, unavailable, next);
+    assert.equal(unavailable.statusCode, 400);
+    assert.equal(unavailable.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
+    assert.deepEqual(writes, []);
+
+    process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+    process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
 
     const manual = response();
     await purchaseCredits({ user: { id: 'broker' }, body: {
@@ -67,7 +85,7 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async () =>
     const config = response();
     getPackages({}, config);
     assert.equal(config.body.mock_payments_enabled, true);
-    assert.deepEqual(config.body.methods, ['vodafone_cash', 'card', 'fawry']);
+    assert.deepEqual(config.body.methods, ['vodafone_cash', 'instapay', 'card', 'fawry']);
     for (const method of ['card', 'fawry']) {
       const res = response();
       await purchaseCredits({ user: { id: 'broker' }, body: { package: 'small', method } }, res, next);

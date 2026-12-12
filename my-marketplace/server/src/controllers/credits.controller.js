@@ -4,10 +4,11 @@ import { validateReceiptOwner, fileUrl, uploadFilename } from '../lib/uploads.js
 import { serializeTransaction } from '../lib/serializers.js';
 import {
   CREDIT_PACKAGES,
+  MANUAL_PAYMENT_CONFIG,
   PACKAGE_IDS,
   PAYMENT_METHODS,
   PAYMENT_METHOD_IDS,
-  VODAFONE_CASH_WALLET,
+  isManualPaymentConfigured,
   mockPaymentsEnabled,
 } from '../lib/credits.js';
 
@@ -20,12 +21,18 @@ function publicUser(user) {
 
 // GET /api/credits/packages — public pricing + payment config for the UI.
 export function getPackages(_req, res) {
+  const vodafoneCashWallet = MANUAL_PAYMENT_CONFIG.vodafone_cash();
+  const instapayAccount = MANUAL_PAYMENT_CONFIG.instapay();
   res.json({
     success: true,
     packages: PACKAGE_IDS.map((id) => ({ id, ...CREDIT_PACKAGES[id] })),
-    methods: PAYMENT_METHOD_IDS.filter((id) => !PAYMENT_METHODS[id].instant || mockPaymentsEnabled()),
+    methods: PAYMENT_METHOD_IDS.filter((id) => {
+      if (PAYMENT_METHODS[id].instant) return mockPaymentsEnabled();
+      return isManualPaymentConfigured(id);
+    }),
     mock_payments_enabled: mockPaymentsEnabled(),
-    vodafone_cash_wallet: VODAFONE_CASH_WALLET,
+    ...(vodafoneCashWallet ? { vodafone_cash_wallet: vodafoneCashWallet } : {}),
+    ...(instapayAccount ? { instapay_account: instapayAccount } : {}),
   });
 }
 
@@ -33,7 +40,7 @@ const purchaseSchema = z
   .object({
     package: z.enum(PACKAGE_IDS),
     method: z.enum(PAYMENT_METHOD_IDS),
-    // Vodafone Cash: the wallet number the broker transferred *from*.
+    // Manual methods: sender wallet/account identifier.
     sender_number: z
       .string()
       .trim()
@@ -47,18 +54,27 @@ const purchaseSchema = z
       .optional()
       .or(z.literal('').transform(() => undefined)),
   })
-  .refine((d) => d.method !== 'vodafone_cash' || Boolean(d.sender_number), {
-    message: 'Sender wallet number is required for Vodafone Cash',
+  .refine((d) => !['vodafone_cash', 'instapay'].includes(d.method) || Boolean(d.sender_number), {
+    message: 'Sender identifier is required for manual payment',
     path: ['sender_number'],
   });
 
 // POST /api/credits/purchase — broker only.
 //
-// vodafone_cash → creates a PENDING transaction; credits are granted later,
-//                 when an admin approves (see admin.controller.approveTransaction).
+// vodafone_cash / instapay → create a PENDING transaction; credits are granted
+//                             later when an admin approves.
 // card / fawry  → mock sandbox: confirmed instantly, credits granted now.
 export async function purchaseCredits(req, res, next) {
   try {
+    const requestedMethod = req.body?.method;
+    if (['vodafone_cash', 'instapay'].includes(requestedMethod) && !isManualPaymentConfigured(requestedMethod)) {
+      return res.status(400).json({
+        success: false,
+        code: 'PAYMENT_METHOD_UNAVAILABLE',
+        message: `Manual payment method "${requestedMethod}" is unavailable because its account is not configured.`,
+      });
+    }
+
     const parsed = purchaseSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
@@ -69,7 +85,8 @@ export async function purchaseCredits(req, res, next) {
 
     const { package: packageId, method } = parsed.data;
     const pkg = CREDIT_PACKAGES[packageId];
-    const senderNumber = method === 'vodafone_cash' ? parsed.data.sender_number : null;
+    const isManualMethod = !PAYMENT_METHODS[method].instant;
+    const senderNumber = isManualMethod ? parsed.data.sender_number : null;
     await validateReceiptOwner(parsed.data.receipt_url, req.user.id);
     const receiptUrl = parsed.data.receipt_url ? fileUrl(req, uploadFilename(parsed.data.receipt_url), true) : null;
 
@@ -115,7 +132,7 @@ export async function purchaseCredits(req, res, next) {
       });
     }
 
-    // Vodafone Cash: record the request and wait for admin verification.
+    // Manual methods: record the request and wait for admin verification.
     const tx = await prisma.transaction.create({
       data: {
         brokerId: req.user.id,

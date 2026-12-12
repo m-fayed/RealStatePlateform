@@ -6,6 +6,7 @@ import ModerationPanel from '../components/ModerationPanel';
 
 const METHOD_LABELS = {
   vodafone_cash: 'فودافون كاش',
+  instapay: 'إنستاباي',
   card: 'بطاقة بنكية (تجريبي)',
   fawry: 'فوري (تجريبي)',
 };

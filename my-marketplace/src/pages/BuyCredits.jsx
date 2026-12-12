@@ -6,9 +6,6 @@ import { downloadPrivateDocument } from '../services/documents';
 import { ReceiptUploadField } from '../components/UploadFields';
 import { formatDate } from '../utils/formatters';
 
-// Mirrors server/src/lib/credits.js — the wallet brokers transfer to.
-const VODAFONE_WALLET = '01066329241';
-
 // Display mirror of server CREDIT_PACKAGES. The server is the source of truth
 // and re-validates the price/credits, so these are presentation-only.
 const PACKAGES = [
@@ -19,12 +16,14 @@ const PACKAGES = [
 
 const PAYMENT_METHODS = [
   { id: 'vodafone_cash', label: 'فودافون كاش', desc: 'تحويل يدوي — يُراجَع من الإدارة', instant: false },
+  { id: 'instapay', label: 'إنستاباي', desc: 'تحويل يدوي — يُراجَع من الإدارة', instant: false },
   { id: 'card', label: 'بطاقة بنكية', desc: 'بيئة اختبار — إضافة فورية', instant: true },
   { id: 'fawry', label: 'فوري', desc: 'بيئة اختبار — إضافة فورية', instant: true },
 ];
 
 const METHOD_LABELS = {
   vodafone_cash: 'فودافون كاش',
+  instapay: 'إنستاباي',
   card: 'بطاقة بنكية (تجريبي)',
   fawry: 'فوري (تجريبي)',
 };
@@ -52,19 +51,21 @@ function StatusBadge({ status }) {
 // ---------------------------------------------------------------------------
 // Checkout modal — pick a payment method for the chosen package.
 // ---------------------------------------------------------------------------
-function CheckoutModal({ pkg, mockPaymentsEnabled, onClose, onCompleted, onPending }) {
-  const [method, setMethod] = useState('vodafone_cash');
+function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose, onCompleted, onPending }) {
+  const [method, setMethod] = useState(availableMethods[0] || '');
   const [senderNumber, setSenderNumber] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const isVodafone = method === 'vodafone_cash';
+  const isManual = ['vodafone_cash', 'instapay'].includes(method);
+  const transferTarget = method === 'vodafone_cash' ? wallet : instapayAccount;
+  const methodName = METHOD_LABELS[method] || '';
 
-  const copyWallet = async () => {
+  const copyTarget = async () => {
     try {
-      await navigator.clipboard.writeText(VODAFONE_WALLET);
+      await navigator.clipboard.writeText(transferTarget);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -74,13 +75,17 @@ function CheckoutModal({ pkg, mockPaymentsEnabled, onClose, onCompleted, onPendi
 
   const submit = async () => {
     setError('');
-    if (isVodafone && senderNumber.trim().length < 6) {
-      setError('يرجى إدخال رقم المحفظة المحوَّل منها (الرقم الذي أرسلت منه).');
+    if (!method) {
+      setError('لا تتوفر طريقة دفع حالياً.');
+      return;
+    }
+    if (isManual && senderNumber.trim().length < 6) {
+      setError('يرجى إدخال معرّف الحساب الذي حوّلت منه.');
       return;
     }
 
     const payload = { package: pkg.id, method };
-    if (isVodafone) {
+    if (isManual) {
       payload.sender_number = senderNumber.trim();
       if (receiptUrl) payload.receipt_url = receiptUrl;
     }
@@ -122,7 +127,7 @@ function CheckoutModal({ pkg, mockPaymentsEnabled, onClose, onCompleted, onPendi
           {/* Method picker */}
           <p className="label-base">اختر طريقة الدفع</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {PAYMENT_METHODS.filter((m) => !m.instant || mockPaymentsEnabled).map((m) => {
+            {PAYMENT_METHODS.filter((m) => availableMethods.includes(m.id)).map((m) => {
               const active = method === m.id;
               return (
                 <button
@@ -148,56 +153,59 @@ function CheckoutModal({ pkg, mockPaymentsEnabled, onClose, onCompleted, onPendi
             </div>
           )}
 
-          {/* Vodafone Cash: instructions + sender number + optional receipt */}
-          {isVodafone ? (
+          {/* Manual transfer: instructions + sender identifier + optional receipt */}
+          {isManual ? (
             <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
                 <p className="text-sm leading-relaxed text-slate-700">
-                  يرجى تحويل مبلغ <span className="font-bold text-slate-900">{pkg.price} ج.م</span> إلى محفظة فودافون
-                  كاش رقم:
+                  يرجى تحويل مبلغ <span className="font-bold text-slate-900">{pkg.price} ج.م</span> عبر {methodName} إلى الحساب:
                 </p>
                 <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white p-3 ring-1 ring-brand-200">
                   <span className="font-mono text-lg font-extrabold tracking-wider text-brand-800" dir="ltr">
-                    {VODAFONE_WALLET}
+                    {transferTarget}
                   </span>
-                  <button type="button" onClick={copyWallet} className="btn-ghost btn-sm !px-3">
+                  <button type="button" onClick={copyTarget} className="btn-ghost btn-sm !px-3">
                     {copied ? 'تم النسخ ✓' : 'نسخ'}
                   </button>
                 </div>
                 <p className="mt-3 text-xs leading-relaxed text-slate-600">
-                  بعد التحويل، أدخل رقم المحفظة التي حوّلت منها (وأرفق صورة الإشعار إن أمكن) ثم أكّد الطلب — وسيضيف
+                  بعد التحويل، أدخل معرّف الحساب الذي حوّلت منه (وأرفق صورة الإشعار إن أمكن) ثم أكّد الطلب — وسيضيف
                   فريق الإدارة الرصيد بعد التحقق من التحويل.
                 </p>
               </div>
 
               <div>
-                <label className="label-base">رقم المحفظة المحوَّل منها *</label>
+                <label className="label-base">معرّف الحساب المحوَّل منه *</label>
                 <input
                   type="tel"
                   inputMode="numeric"
                   dir="ltr"
                   value={senderNumber}
                   onChange={(e) => setSenderNumber(e.target.value)}
-                  placeholder="01xxxxxxxxx"
+                  placeholder="رقم الهاتف أو معرّف الحساب"
                   className="input-base text-right"
                 />
               </div>
 
               <ReceiptUploadField value={receiptUrl} onChange={setReceiptUrl} />
             </div>
-          ) : (
+          ) : method ? (
             <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-relaxed text-amber-800">
               وضع تجريبي (Sandbox): لا تتم أي عملية دفع حقيقية عبر {METHOD_LABELS[method]}. عند التأكيد سيُضاف الرصيد
               إلى حسابك فوراً — مخصّص للاختبار فقط.
+            </div>
+          ) : (
+            <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+              لا تتوفر طريقة دفع حالياً. يرجى المحاولة لاحقاً.
             </div>
           )}
 
           {/* Actions */}
           <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
-            <button onClick={submit} disabled={submitting} className="btn-brand flex-1">
+            <button onClick={submit} disabled={submitting || !method} className="btn-brand flex-1">
               {submitting
                 ? 'جاري المعالجة...'
-                : isVodafone
+                : isManual
                 ? 'تأكيد طلب الدفع'
                 : `دفع تجريبي فوري — ${pkg.price} ج.م`}
             </button>
@@ -223,13 +231,23 @@ export default function BuyCredits() {
   const [transactions, setTransactions] = useState([]);
   const [loadingTx, setLoadingTx] = useState(true);
   const [mockPaymentsEnabled, setMockPaymentsEnabled] = useState(false);
+  const [availableMethods, setAvailableMethods] = useState([]);
+  const [wallet, setWallet] = useState('');
+  const [instapayAccount, setInstapayAccount] = useState('');
+  const [paymentConfigLoaded, setPaymentConfigLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     creditsService.getPackages().then((res) => {
-      if (!cancelled) setMockPaymentsEnabled(res.data.mock_payments_enabled === true);
+      if (!cancelled) {
+        setMockPaymentsEnabled(res.data.mock_payments_enabled === true);
+        setAvailableMethods(res.data.methods || []);
+        setWallet(res.data.vodafone_cash_wallet || '');
+        setInstapayAccount(res.data.instapay_account || '');
+        setPaymentConfigLoaded(true);
+      }
     }).catch(() => {
-      // Fail closed: mock methods stay hidden when configuration is unavailable.
+      // Fail closed when payment configuration is unavailable.
     });
     return () => { cancelled = true; };
   }, []);
@@ -269,6 +287,10 @@ export default function BuyCredits() {
       setError('شراء الرصيد متاح للمسوقين فقط.');
       return;
     }
+    if (!paymentConfigLoaded) {
+      setError('تعذّر تحميل طرق الدفع. يرجى المحاولة مرة أخرى.');
+      return;
+    }
     setCheckoutPkg(pkg);
   };
 
@@ -282,7 +304,7 @@ export default function BuyCredits() {
   };
 
   const handlePending = () => {
-    setSuccess('تم استلام طلب الدفع عبر فودافون كاش. سيُضاف الرصيد بعد مراجعة الإدارة للتحويل.');
+    setSuccess('تم استلام طلب الدفع. سيُضاف الرصيد بعد مراجعة الإدارة للتحويل.');
     setCheckoutPkg(null);
     loadTransactions();
   };
@@ -294,10 +316,16 @@ export default function BuyCredits() {
         <span className="badge-brand">شراء رصيد الإعلانات</span>
         <h1 className="heading-page mt-4">اشحن رصيدك وانشر إعلاناتك</h1>
         <p className="mt-3 text-meta">
-          كل إعلان يُكلّف رصيداً واحداً. اختر الحزمة الأنسب، وادفع عبر فودافون كاش.
+          كل إعلان يُكلّف رصيداً واحداً. اختر الحزمة الأنسب وطريقة الدفع المتاحة.
           {mockPaymentsEnabled && ' يمكنك أيضاً تجربة الدفع التجريبي.'}
         </p>
       </div>
+
+      {paymentConfigLoaded && !availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method)) && (
+        <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-sm text-amber-800">
+          الدفع اليدوي غير متاح حالياً. يرجى المحاولة لاحقاً.
+        </div>
+      )}
 
       {/* Current credits */}
       {isBroker && (
@@ -463,7 +491,9 @@ export default function BuyCredits() {
       {/* Footnotes */}
       <div className="mx-auto mt-10 max-w-2xl text-center">
         <p className="text-xs text-slate-500">
-          الدفع عبر فودافون كاش يُراجَع يدوياً من الإدارة.
+          {availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method))
+            ? 'الدفع اليدوي عبر فودافون كاش أو إنستاباي يُراجَع من الإدارة.'
+            : 'الدفع اليدوي غير متاح حالياً.'}
           {mockPaymentsEnabled && ' خيارات البطاقة/فوري تجريبية حالياً وتضيف الرصيد فوراً.'}
         </p>
         {!isAuthenticated && (
@@ -479,7 +509,9 @@ export default function BuyCredits() {
       {checkoutPkg && (
         <CheckoutModal
           pkg={checkoutPkg}
-          mockPaymentsEnabled={mockPaymentsEnabled}
+          availableMethods={availableMethods}
+          wallet={wallet}
+          instapayAccount={instapayAccount}
           onClose={() => setCheckoutPkg(null)}
           onCompleted={handleCompleted}
           onPending={handlePending}

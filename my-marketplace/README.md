@@ -34,6 +34,8 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Required by seed and production startup |
 | `ADMIN_PHONE` | Seeded admin's phone login; default `+201000000000` |
 | `ADMIN_NAME` | Optional admin display name |
+| `VODAFONE_CASH_WALLET` | Optional Vodafone Cash wallet number for manual transfers; set in hosting environment settings, never in code |
+| `INSTAPAY_ACCOUNT` | Optional InstaPay account identifier for manual transfers; set in hosting environment settings, never in code |
 | `NODE_ENV`, `ENABLE_MOCK_PAYMENTS` | Mock payments require exactly `development` and `true` together |
 | `UPLOADS_DIR` | Optional absolute persistent upload directory; default `server/uploads` |
 
@@ -78,8 +80,12 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 - Admin broker suspension/restoration, listing review and credit-request review.
 - Credits: creation costs one; boosts consume configured credits atomically with
   the listing write. Insufficient funds return HTTP 402 without overspending.
-- Manual Vodafone Cash requests remain pending until admin approval. Card/Fawry
-  are development mocks only; production rejects them with 403 and zero credits.
+- Manual Vodafone Cash and InstaPay requests are available when their account
+  values are configured in hosting environment settings, never in code. Brokers
+  transfer the package amount, submit the sender identifier and optional receipt,
+  then an admin approves the request to add credits or rejects it without adding
+  credits. Card/Fawry are development mocks only; production rejects them with
+  403 and zero credits.
 - Participant-only chat, newest-first cursor pages of up to 50, read receipts and
   unread counts. Delivery uses polling, not WebSockets.
 - Public listing photos and private owner/admin-only licenses/receipts. Magic-byte

@@ -64,7 +64,13 @@ test('failed-login slots expire after fifteen minutes and successes do not count
 
 test('auth, private documents, file signatures, upload limits and cleanup', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-security-'));
-  const previous = { DATABASE_URL: process.env.DATABASE_URL, UPLOADS_DIR: process.env.UPLOADS_DIR, JWT_SECRET: process.env.JWT_SECRET };
+  const previous = {
+    DATABASE_URL: process.env.DATABASE_URL,
+    UPLOADS_DIR: process.env.UPLOADS_DIR,
+    JWT_SECRET: process.env.JWT_SECRET,
+    VODAFONE_CASH_WALLET: process.env.VODAFONE_CASH_WALLET,
+    INSTAPAY_ACCOUNT: process.env.INSTAPAY_ACCOUNT,
+  };
   let prisma;
   let server;
   try {
@@ -79,6 +85,8 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
     process.env.DATABASE_URL = `file:${databasePath.replaceAll('\\', '/')}`;
     process.env.UPLOADS_DIR = path.join(directory, 'uploads');
     process.env.JWT_SECRET = 'test-only-secret';
+    process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+    process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
     prisma = (await import('./lib/prisma.js')).default;
     const uploads = await import('./lib/uploads.js');
     await uploads.initializeUploads();
