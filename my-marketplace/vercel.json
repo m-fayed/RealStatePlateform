@@ -1,6 +1,21 @@
 {
-  "routes": [
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/index.html" }
+  "installCommand": "npm install && PRISMA_CLI_BINARY_TARGETS=rhel-openssl-3.0.x npm install --prefix server --include=dev && npx --prefix server prisma generate --schema=server/prisma/schema.prisma",
+  "functions": {
+    "api/index.js": {
+      "maxDuration": 60,
+      "includeFiles": [
+        "server/prisma/schema.prisma",
+        "server/prisma/migrations/**",
+        "server/prisma/seed.js",
+        "server/src/**",
+        "server/package.json",
+        "server/node_modules/**"
+      ]
+    }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index.js" },
+    { "source": "/uploads/:path*", "destination": "/api/index.js" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
