@@ -170,7 +170,8 @@ credentials apply when the account is first created; rerunning seed preserves an
 existing account, including its password.
 
 When the listings table is empty, seed creates these approved, active examples
-(prices in EGP; rent is monthly), with no uploaded images:
+(prices in EGP; rent is monthly), using bundled demo photos from `public/demo`
+(see [public/demo/CREDITS.md](public/demo/CREDITS.md)):
 
 | Title | Price | City | Area |
 | --- | ---: | --- | --- |

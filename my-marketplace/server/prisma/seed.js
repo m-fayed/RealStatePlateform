@@ -57,18 +57,21 @@ async function main() {
             title: 'شقة للبيع في التجمع الخامس',
             propertyType: 'apartment', offerType: 'sale', price: 4500000,
             city: 'القاهرة', area: 'التجمع الخامس', sizeSqm: 160, rooms: 3, floor: 2,
+            images: JSON.stringify(['/demo/tagamo3-living.jpg', '/demo/tagamo3-bedroom.jpg']),
             description: 'إعلان تجريبي لشقة واسعة بثلاث غرف بالقرب من الخدمات في التجمع الخامس.',
           },
           {
             title: 'شقة للإيجار في سموحة',
             propertyType: 'apartment', offerType: 'rent', price: 18000,
             city: 'الإسكندرية', area: 'سموحة', sizeSqm: 120, rooms: 2, floor: 4,
+            images: JSON.stringify(['/demo/smouha-living.jpg', '/demo/smouha-kitchen.jpg']),
             description: 'إعلان تجريبي لشقة بغرفتين في سموحة، بسعر إيجار شهري.',
           },
           {
             title: 'فيلا للبيع في الشيخ زايد',
             propertyType: 'villa', offerType: 'sale', price: 12500000,
             city: 'الجيزة', area: 'الشيخ زايد', sizeSqm: 300, rooms: 5,
+            images: JSON.stringify(['/demo/zayed-villa.jpg', '/demo/zayed-terrace.jpg']),
             description: 'إعلان تجريبي لفيلا بخمس غرف وحديقة خاصة في الشيخ زايد.',
           },
         ].map((listing, index) => ({
