@@ -1,7 +1,21 @@
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { adminService, chatService } from '../services';
+import { adminService, chatService, listingsService } from '../services';
+
+const LISTINGS_PATH = '/';
+const LISTINGS_LAST_SEEN_KEY = 'aqari_listings_last_seen';
+
+async function loadNewListingsCount(onListingsPage) {
+  const since = window.localStorage.getItem(LISTINGS_LAST_SEEN_KEY);
+  if (onListingsPage || !since || Number.isNaN(Date.parse(since))) {
+    window.localStorage.setItem(LISTINGS_LAST_SEEN_KEY, new Date().toISOString());
+    return 0;
+  }
+
+  const { data } = await listingsService.getNewCount(since);
+  return data.count;
+}
 
 function sumCounts(counts) {
   return counts.reduce((total, count) => Number.isFinite(count) ? total + count : total, 0);
@@ -34,6 +48,9 @@ export default function Navbar() {
   const [pendingAdminRequests, setPendingAdminRequests] = useState(null);
   const [unreadMessages, setUnreadMessages] = useState(null);
   const badgeRequest = useRef(0);
+  const [newListingsCount, setNewListingsCount] = useState(0);
+  const newListingsRequest = useRef(0);
+  const onListingsPage = location.pathname === LISTINGS_PATH;
   const logoutDialog = useRef(null);
   const cancelLogoutButton = useRef(null);
   const [mobileMenuLocationKey, setMobileMenuLocationKey] = useState(null);
@@ -92,6 +109,28 @@ export default function Navbar() {
     return () => window.clearInterval(interval);
   }, [shouldRefreshBadges]);
 
+  const refreshNewListingsCount = useEffectEvent(() => {
+    const request = ++newListingsRequest.current;
+    loadNewListingsCount(onListingsPage)
+      .then((count) => {
+        if (request === newListingsRequest.current && Number.isFinite(count)) setNewListingsCount(count);
+      })
+      .catch(() => {
+        // Keep the last successful count if storage or the request is unavailable.
+      });
+  });
+
+  useEffect(() => {
+    refreshNewListingsCount();
+    return () => { newListingsRequest.current += 1; };
+  }, [location]);
+
+  useEffect(() => {
+    if (onListingsPage) return;
+    const interval = window.setInterval(() => refreshNewListingsCount(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [onListingsPage]);
+
   const pendingCount = pendingAdminRequests?.userId === userId ? (pendingAdminRequests?.count ?? 0) : 0;
   const unreadCount = unreadMessages?.userId === userId ? (unreadMessages?.count ?? 0) : 0;
   const adminLinkLabel = (
@@ -99,6 +138,9 @@ export default function Navbar() {
   );
   const inboxLinkLabel = (
     <NavbarLinkLabel label="محادثاتي" count={unreadCount} countLabel={`عدد الرسائل غير المقروءة: ${unreadCount}`} />
+  );
+  const listingsLinkLabel = (
+    <NavbarLinkLabel label="الإعلانات" count={onListingsPage ? 0 : newListingsCount} countLabel={`عدد الإعلانات الجديدة: ${newListingsCount}`} />
   );
 
   const openLogoutDialog = () => {
@@ -155,7 +197,7 @@ export default function Navbar() {
 
         {/* Desktop nav links */}
         <nav className="hidden items-center gap-1 md:flex">
-          <Link to="/" className={navLinkClass('/')}>الإعلانات</Link>
+          <Link to={LISTINGS_PATH} className={navLinkClass(LISTINGS_PATH)}>{listingsLinkLabel}</Link>
           {isAuthenticated && (
             <Link to="/inbox" className={navLinkClass('/inbox')}>{inboxLinkLabel}</Link>
           )}
@@ -227,8 +269,8 @@ export default function Navbar() {
       {mobileOpen && (
         <div className="border-t border-slate-200 bg-white md:hidden">
           <div className="page-container space-y-1 py-3">
-            <Link to="/" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-              الإعلانات
+            <Link to={LISTINGS_PATH} className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+              {listingsLinkLabel}
             </Link>
             {isAuthenticated && (
               <Link to="/inbox" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">

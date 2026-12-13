@@ -15,6 +15,7 @@ export const listingsService = {
   getMine: () => apiClient.get('/listings/mine'),
   setStatus: (id, status) => apiClient.patch(`/listings/${id}/status`, { status }),
   getAll: (filters) => apiClient.get('/listings', { params: filters }),
+  getNewCount: (since) => apiClient.get('/listings/new-count', { params: { since } }),
   getById: (id) => apiClient.get(`/listings/${id}`),
   create: (data) => apiClient.post('/listings', data),
   update: (id, data) => apiClient.put(`/listings/${id}`, data),

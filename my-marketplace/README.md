@@ -73,6 +73,9 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 ## Implemented workflows
 
 - Public search/filtering, property details, galleries and broker profiles.
+- The new listings badge uses `GET /api/listings/new-count?since=<ISO timestamp>`.
+  This public endpoint returns `{ success: true, count }` for active listings from
+  active brokers approved strictly after `since`. Missing or invalid timestamps return HTTP 400.
 - Seeker registration; broker license upload and admin registration review.
 - Broker listing creation/editing/deletion, active/sold/rented status controls.
 - Separate listing moderation: pending/approved/rejected/hidden. Edits require

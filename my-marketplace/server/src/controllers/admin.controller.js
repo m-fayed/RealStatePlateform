@@ -286,9 +286,14 @@ export async function moderateListing(req, res, next) {
     const parsed = z.object({ action: z.enum(['approve', 'reject', 'hide']), reason: z.string().trim().max(500).optional() }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ success: false, message: 'Invalid moderation action or reason' });
     const statuses = { approve: 'approved', reject: 'rejected', hide: 'hidden' };
+    const approving = parsed.data.action === 'approve';
     const updated = await prisma.listing.updateMany({
       where: { id: req.params.id, status: { not: 'deleted' } },
-      data: { moderationStatus: statuses[parsed.data.action], moderationReason: parsed.data.action === 'approve' ? null : parsed.data.reason || null },
+      data: {
+        moderationStatus: statuses[parsed.data.action],
+        moderationReason: approving ? null : parsed.data.reason || null,
+        approvedAt: approving ? new Date() : null,
+      },
     });
     if (!updated.count) return res.status(404).json({ success: false, message: 'Listing not found' });
     const row = await prisma.listing.findUnique({ where: { id: req.params.id } });

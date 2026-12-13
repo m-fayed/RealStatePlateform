@@ -107,6 +107,33 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.equal((await request('PATCH', `/admin/brokers/${broker.id}/suspension`, admin, { suspended: false })).status, 200);
       assert.equal((await request('GET', '/listings')).body.listings.length, 1);
     });
+    await t.test('new listing counts follow approval time and public visibility', async () => {
+      const route = '/listings/new-count';
+      const since = new Date(Date.now() - 60_000);
+      const countSince = (date) => request('GET', route + '?since=' + encodeURIComponent(date.toISOString()));
+      assert.equal((await request('GET', route)).status, 400);
+      assert.equal((await request('GET', route + '?since=2026-02-30T00:00:00Z')).status, 400);
+
+      await prisma.listing.update({ where: { id: listing.id }, data: { createdAt: new Date(since.getTime() - 60_000) } });
+      assert.equal((await moderate(listing.id, 'approve')).status, 200);
+      assert.deepEqual(await countSince(since), { status: 200, body: { success: true, count: 1 } });
+      const { approvedAt } = await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } });
+      assert.equal((await countSince(approvedAt)).body.count, 0);
+
+      assert.equal((await request('PATCH', '/listings/' + listing.id + '/status', broker, { status: 'rented' })).status, 200);
+      assert.equal((await countSince(since)).body.count, 0);
+      assert.equal((await request('PATCH', '/listings/' + listing.id + '/status', broker, { status: 'active' })).status, 200);
+      assert.equal((await request('PATCH', '/admin/brokers/' + broker.id + '/suspension', admin, { suspended: true })).status, 200);
+      assert.equal((await countSince(since)).body.count, 0);
+      assert.equal((await request('PATCH', '/admin/brokers/' + broker.id + '/suspension', admin, { suspended: false })).status, 200);
+
+      for (const action of ['reject', 'hide']) {
+        assert.equal((await moderate(listing.id, action)).status, 200);
+        assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: listing.id } })).approvedAt, null);
+        assert.equal((await countSince(since)).body.count, 0);
+        assert.equal((await moderate(listing.id, 'approve')).status, 200);
+      }
+    });
     await t.test('database boost ranking includes an old listing beyond the newest 100', async () => {
       const newest = new Date('2026-12-01T00:00:00.000Z');
       await prisma.listing.createMany({

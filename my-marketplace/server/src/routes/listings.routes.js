@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   listListings,
+  countNewListings,
   getListing,
   createListing,
   updateListing,
@@ -14,6 +15,7 @@ import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
 const router = Router();
 
 router.get('/', listListings);
+router.get('/new-count', countNewListings);
 router.get('/mine', requireAuth, requireRole('broker'), listMyListings);
 router.get('/:id', getListing);
 router.post('/', requireAuth, requireRole('broker'), createListing);

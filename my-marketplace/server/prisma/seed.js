@@ -80,6 +80,7 @@ async function main() {
           adLicenseNo: `DEMO-${index + 1}`,
           status: 'active',
           moderationStatus: 'approved',
+          approvedAt: new Date(),
         })),
       });
       console.log('Created 3 demo listings.');

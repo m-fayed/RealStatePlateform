@@ -99,6 +99,30 @@ export async function listListings(req, res, next) {
   }
 }
 
+const sinceSchema = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
+
+// GET /api/listings/new-count — public listings approved after the last visit.
+export async function countNewListings(req, res, next) {
+  try {
+    const since = sinceSchema.safeParse(req.query.since);
+    if (!since.success) {
+      return res.status(400).json({ success: false, message: 'since must be a valid ISO timestamp' });
+    }
+
+    const count = await prisma.listing.count({
+      where: {
+        status: 'active',
+        moderationStatus: 'approved',
+        broker: { status: 'active' },
+        approvedAt: { gt: since.data },
+      },
+    });
+    res.json({ success: true, count });
+  } catch (err) {
+    next(err);
+  }
+}
+
 // GET /api/listings/:id — public, increments views.
 export async function getListing(req, res, next) {
   try {
