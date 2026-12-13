@@ -35,6 +35,7 @@ function TxStatusBadge({ status }) {
 export default function AdminPanel() {
   const [tab, setTab] = useState('pending');
   const [pendingRegistrations, setPendingRegistrations] = useState([]);
+  const [pendingListings, setPendingListings] = useState(0);
   const [statistics, setStatistics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [rejectReason, setRejectReason] = useState({});
@@ -47,6 +48,26 @@ export default function AdminPanel() {
   const [txBusy, setTxBusy] = useState(null);
 
   const [loadError, setLoadError] = useState('');
+  useEffect(() => {
+    let cancelled = false;
+    let request = 0;
+    const refreshPendingListings = () => {
+      const currentRequest = ++request;
+      adminService.getStatistics().then((response) => {
+        if (cancelled || currentRequest !== request) return;
+        const count = response.data.pending_listings;
+        setPendingListings(Number.isFinite(count) ? count : 0);
+      }).catch(() => {});
+    };
+
+    refreshPendingListings();
+    const interval = window.setInterval(refreshPendingListings, 30_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     adminService.getTransactions().then((response) => {
@@ -146,7 +167,14 @@ export default function AdminPanel() {
       </div>
 
       {/* Tabs */}
-      <button onClick={() => setTab('moderation')} className={`btn-secondary mt-6 ${tab === 'moderation' ? 'ring-2 ring-brand-600' : ''}`}>المسوقون ومراجعة الإعلانات</button>
+      <button onClick={() => setTab('moderation')} className={`btn-secondary mt-6 ${tab === 'moderation' ? 'ring-2 ring-brand-600' : ''}`}>
+        المسوقون ومراجعة الإعلانات
+        {pendingListings > 0 && tab !== 'moderation' && (
+          <span className="mr-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+            {pendingListings}
+          </span>
+        )}
+      </button>
       <div className="segmented mt-6 inline-grid w-full grid-cols-3 sm:w-auto sm:grid-flow-col sm:grid-cols-none">
         <button
           onClick={() => setTab('pending')}

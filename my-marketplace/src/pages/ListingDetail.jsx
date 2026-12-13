@@ -102,6 +102,7 @@ export default function ListingDetail() {
 
   const isSale = listing.offer_type === 'sale';
   const hasImages = listing.images && listing.images.length > 0;
+  const mapQuery = encodeURIComponent([listing.area?.trim(), listing.city, 'مصر'].filter(Boolean).join(' '));
 
   return (
     <div className="page-container py-6 sm:py-8">
@@ -248,6 +249,26 @@ export default function ListingDetail() {
                 <p className="text-meta">{listing.city}</p>
               </div>
             </div>
+            <figure className="mt-4">
+              <iframe
+                className="block h-80 w-full max-w-full rounded-xl border border-slate-200"
+                src={`https://www.google.com/maps?q=${mapQuery}&output=embed&hl=ar`}
+                title="خريطة الموقع التقريبي للعقار"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+              />
+              <figcaption className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-meta">
+                <span>موقع تقريبي للمنطقة. تواصل مع المسوق لمعرفة العنوان الدقيق.</span>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-brand-700 underline underline-offset-2"
+                >
+                  فتح في خرائط جوجل
+                </a>
+              </figcaption>
+            </figure>
           </section>
         </div>
 
