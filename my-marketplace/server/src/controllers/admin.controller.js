@@ -103,12 +103,14 @@ export async function getStatistics(req, res, next) {
       total_listings,
       pending_registrations,
       pending_transactions,
+      pending_listings,
     ] = await Promise.all([
       prisma.user.count({ where: { role: 'broker', status: 'active' } }),
       prisma.user.count({ where: { role: 'seeker', status: 'active' } }),
       prisma.listing.count({ where: { status: 'active' } }),
       prisma.user.count({ where: { role: 'broker', status: 'pending' } }),
       prisma.transaction.count({ where: { status: 'pending' } }),
+      prisma.listing.count({ where: { moderationStatus: 'pending', status: { not: 'deleted' } } }),
     ]);
 
     res.json({
@@ -118,6 +120,7 @@ export async function getStatistics(req, res, next) {
       total_listings,
       pending_registrations,
       pending_transactions,
+      pending_listings,
     });
   } catch (err) {
     next(err);

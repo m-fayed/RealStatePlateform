@@ -1,11 +1,41 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { adminService, chatService } from '../services';
+
+function sumCounts(counts) {
+  return counts.reduce((total, count) => Number.isFinite(count) ? total + count : total, 0);
+}
+
+function NavbarLinkLabel({ label, count, countLabel }) {
+  return (
+    <span className="relative inline-block">
+      {label}
+      {count > 0 && (
+        <span
+          role="img"
+          aria-label={countLabel}
+          className="absolute -top-1 start-full ms-0.5 text-xs font-bold leading-none text-red-600"
+        >
+          <bdi dir="ltr">{count > 99 ? '99+' : count}</bdi>
+        </span>
+      )}
+    </span>
+  );
+}
 
 export default function Navbar() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAuthenticated, user, logout } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const userId = user?.id;
+  const shouldRefreshBadges = isAuthenticated || isAdmin;
+  const [pendingAdminRequests, setPendingAdminRequests] = useState(null);
+  const [unreadMessages, setUnreadMessages] = useState(null);
+  const badgeRequest = useRef(0);
+  const logoutDialog = useRef(null);
+  const cancelLogoutButton = useRef(null);
   const [mobileMenuLocationKey, setMobileMenuLocationKey] = useState(null);
   const mobileOpen = mobileMenuLocationKey === location.key;
   const setMobileOpen = (open) => setMobileMenuLocationKey((current) => {
@@ -19,6 +49,64 @@ export default function Navbar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  const refreshBadgeCounts = useEffectEvent(() => {
+    if (!shouldRefreshBadges) return;
+    const request = ++badgeRequest.current;
+
+    if (isAdmin) {
+      adminService.getStatistics()
+        .then(({ data }) => {
+          if (request !== badgeRequest.current) return;
+          const { pending_registrations, pending_transactions, pending_listings } = data ?? {};
+          const count = sumCounts([pending_registrations, pending_transactions, pending_listings]);
+          setPendingAdminRequests({ userId, count });
+        })
+        .catch(() => {
+          // Keep the last successful count if a refresh fails.
+        });
+    }
+
+    if (isAuthenticated) {
+      chatService.listConversations()
+        .then(({ data }) => {
+          if (request !== badgeRequest.current || !Array.isArray(data?.conversations)) return;
+          const count = sumCounts(data.conversations.map((conversation) => conversation?.unread_count));
+          setUnreadMessages({ userId, count });
+        })
+        .catch(() => {
+          // Keep the last successful count if a refresh fails.
+        });
+    }
+  });
+
+  useEffect(() => {
+    if (!shouldRefreshBadges) return;
+    refreshBadgeCounts();
+    return () => { badgeRequest.current += 1; };
+  }, [shouldRefreshBadges, isAuthenticated, isAdmin, userId, location]);
+
+  useEffect(() => {
+    if (!shouldRefreshBadges) return;
+    const interval = window.setInterval(() => refreshBadgeCounts(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [shouldRefreshBadges]);
+
+  const pendingCount = pendingAdminRequests?.userId === userId ? (pendingAdminRequests?.count ?? 0) : 0;
+  const unreadCount = unreadMessages?.userId === userId ? (unreadMessages?.count ?? 0) : 0;
+  const adminLinkLabel = (
+    <NavbarLinkLabel label="الإدارة" count={pendingCount} countLabel={`يوجد ${pendingCount} طلب إداري معلّق`} />
+  );
+  const inboxLinkLabel = (
+    <NavbarLinkLabel label="محادثاتي" count={unreadCount} countLabel={`عدد الرسائل غير المقروءة: ${unreadCount}`} />
+  );
+
+  const openLogoutDialog = () => {
+    logoutDialog.current.showModal();
+    cancelLogoutButton.current.focus();
+  };
+
+  const closeLogoutDialog = () => logoutDialog.current.close();
 
   const handleLogout = () => {
     logout();
@@ -69,7 +157,7 @@ export default function Navbar() {
         <nav className="hidden items-center gap-1 md:flex">
           <Link to="/" className={navLinkClass('/')}>الإعلانات</Link>
           {isAuthenticated && (
-            <Link to="/inbox" className={navLinkClass('/inbox')}>محادثاتي</Link>
+            <Link to="/inbox" className={navLinkClass('/inbox')}>{inboxLinkLabel}</Link>
           )}
           {user?.role === 'broker' && (
             <>
@@ -77,8 +165,8 @@ export default function Navbar() {
               <Link to="/credits" className={navLinkClass('/credits')}>شراء رصيد</Link>
             </>
           )}
-          {user?.role === 'admin' && (
-            <Link to="/admin" className={navLinkClass('/admin')}>الإدارة</Link>
+          {isAdmin && (
+            <Link to="/admin" className={`relative ${navLinkClass('/admin')}`}>{adminLinkLabel}</Link>
           )}
         </nav>
 
@@ -100,7 +188,7 @@ export default function Navbar() {
                   <p className="text-xs text-slate-500">{roleLabel(user?.role)}</p>
                 </div>
               </div>
-              <button onClick={handleLogout} className="btn-ghost btn-sm" title="تسجيل الخروج">
+              <button onClick={openLogoutDialog} className="btn-ghost btn-sm" title="تسجيل الخروج">
                 خروج
               </button>
             </div>
@@ -144,7 +232,7 @@ export default function Navbar() {
             </Link>
             {isAuthenticated && (
               <Link to="/inbox" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                محادثاتي
+                {inboxLinkLabel}
               </Link>
             )}
             {user?.role === 'broker' && (
@@ -159,9 +247,9 @@ export default function Navbar() {
                     لوحة التحكم
                   </Link>
                 )}
-                {user?.role === 'admin' && (
-                  <Link to="/admin" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                    الإدارة
+                {isAdmin && (
+                  <Link to="/admin" className="relative block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                    {adminLinkLabel}
                   </Link>
                 )}
                 <div className="my-2 flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-2">
@@ -173,7 +261,7 @@ export default function Navbar() {
                     <p className="text-xs text-slate-500">{roleLabel(user?.role)}</p>
                   </div>
                 </div>
-                <button onClick={handleLogout} className="btn-secondary w-full">
+                <button onClick={openLogoutDialog} className="btn-secondary w-full">
                   تسجيل الخروج
                 </button>
               </>
@@ -185,6 +273,42 @@ export default function Navbar() {
             )}
           </div>
         </div>
+      )}
+
+      {isAuthenticated && (
+        <dialog
+          ref={logoutDialog}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="navbar-logout-title"
+          aria-describedby="navbar-logout-description"
+          className="fixed inset-0 z-50 m-0 h-full max-h-none w-full max-w-none items-center justify-center border-0 bg-slate-900/60 p-4 backdrop-blur-sm open:flex backdrop:bg-transparent"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeLogoutDialog();
+          }}
+        >
+          <div className="card w-full max-w-sm p-6">
+            <h2 id="navbar-logout-title" className="heading-section">تسجيل الخروج</h2>
+            <p id="navbar-logout-description" className="mt-2 text-sm text-slate-600">
+              هل أنت متأكد أنك تريد تسجيل الخروج؟
+            </p>
+            <div className="mt-6 flex flex-wrap justify-end gap-2">
+              <button ref={cancelLogoutButton} type="button" onClick={closeLogoutDialog} className="btn-secondary">
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  closeLogoutDialog();
+                  handleLogout();
+                }}
+                className="btn-danger"
+              >
+                تسجيل الخروج
+              </button>
+            </div>
+          </div>
+        </dialog>
       )}
     </header>
   );
