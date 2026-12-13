@@ -1,5 +1,5 @@
 {
-  "installCommand": "npm install && PRISMA_CLI_BINARY_TARGETS=rhel-openssl-3.0.x npm install --prefix server --include=dev && npx --prefix server prisma generate --schema=server/prisma/schema.prisma",
+  "installCommand": "npm install --include=dev && PRISMA_CLI_BINARY_TARGETS=rhel-openssl-3.0.x npm install --prefix server --include=dev && npx --prefix server prisma generate --schema=server/prisma/schema.prisma",
   "functions": {
     "api/index.js": {
       "maxDuration": 60,
