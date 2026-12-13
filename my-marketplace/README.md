@@ -27,6 +27,8 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | Variable | Purpose/default |
 | --- | --- |
 | `VITE_API_URL` | Frontend API URL: `http://localhost:5002/api` |
+| `DEMO_MODE` | Server seed flag for shared visitor accounts on a fresh demo database. Defaults to off. |
+| `VITE_DEMO_MODE` | Frontend build flag for the demo login buttons. Defaults to off. |
 | `PORT` | API listener: `5002` |
 | `DATABASE_URL` | `file:./dev.db`, relative to the Prisma schema directory |
 | `CORS_ORIGIN` | Allowed frontend origins, comma-separated; default `http://localhost:5173` |
@@ -146,7 +148,8 @@ requests. Passing local tests does not mean the hosted workflow has already run.
    `my-marketplace`, framework preset to **Vite**, Node.js version to **22.x**,
    build command to `npm run build`, and output directory to `dist`.
 2. Set the Vercel environment variables `DATABASE_URL=file:/tmp/demo.db`,
-   `NODE_ENV=production`, `ENABLE_MOCK_PAYMENTS=false`, `JWT_SECRET`,
+   `NODE_ENV=production`, `ENABLE_MOCK_PAYMENTS=false`, `DEMO_MODE=true`,
+   `VITE_DEMO_MODE=true`, `JWT_SECRET`,
    `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD`.
    Use a cryptographically random JWT secret of at least 32 characters and a valid
    admin email. The admin password must be 12–72 characters with uppercase and
@@ -182,10 +185,23 @@ When the listings table is empty, seed creates these approved, active examples
 | شقة للإيجار في سموحة | 18,000 | الإسكندرية | سموحة |
 | فيلا للبيع في الشيخ زايد | 12,500,000 | الجيزة | الشيخ زايد |
 
-If there is no active broker, seed creates `مكتب عقاري التجريبي` with the synthetic
-phone `+200000000000`, role `broker`, status `active`, license `DEMO-BROKER` and
-a random password that is never printed. An existing account with that phone is
-preserved and causes the seed to stop rather than overwrite it.
+On the disposable demo, visitors can choose a role on the login page to fill the
+form, then press **تسجيل الدخول**. Newly registered accounts are temporary and
+can disappear when a request reaches another instance. The shared accounts have
+the same IDs and credentials on each fresh instance.
+
+| Demo role | Phone | Password |
+| --- | --- | --- |
+| Seeker | `+200000000002` | `demo1234` |
+| Broker | `+200000000000` | `demo1234` |
+
+Only the literal value `true` enables either flag. Never enable either flag in
+production. When the seed creates the demo broker with `DEMO_MODE=true`, it grants
+10 listing credits, creates the seeker and adds a conversation on the first
+apartment with one unread message for each participant. With demo mode off, the
+new demo broker receives a random password and zero credits. Seed preserves
+existing accounts and skips the shared logins when it reuses an active broker.
+For the buttons to appear, set `VITE_DEMO_MODE=true` before building the frontend.
 
 **Free-tier limits:** cold starts take a few seconds while migrations and seed
 run. SQLite data and uploads live in `/tmp` and reset when the function instance

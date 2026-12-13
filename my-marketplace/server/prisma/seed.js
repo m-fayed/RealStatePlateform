@@ -12,6 +12,8 @@ import prisma from '../src/lib/prisma.js';
 
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '+201000000000';
 const ADMIN_NAME = process.env.ADMIN_NAME || 'Platform Admin';
+const DEMO_MODE = process.env.DEMO_MODE === 'true';
+const DEMO_PASSWORD = 'demo1234';
 const DEMO_ADMIN_ID = '00000000-0000-4000-8000-000000000001';
 const DEMO_BROKER_ID = '00000000-0000-4000-8000-000000000002';
 const DEMO_LISTING_IDS = [
@@ -23,6 +25,10 @@ const DEMO_BROKER_PHONE = '+200000000000';
 const DEMO_PENDING_BROKER_ID = '00000000-0000-4000-8000-000000000006';
 const DEMO_PENDING_BROKER_PHONE = '+200000000001';
 const DEMO_PENDING_LISTING_ID = '00000000-0000-4000-8000-000000000007';
+const DEMO_SEEKER_ID = '00000000-0000-4000-8000-000000000008';
+const DEMO_CONVERSATION_ID = '00000000-0000-4000-8000-000000000009';
+const DEMO_QUESTION_ID = '00000000-0000-4000-8000-000000000010';
+const DEMO_REPLY_ID = '00000000-0000-4000-8000-000000000011';
 
 async function main() {
   const { email, password } = validateAdminConfig();
@@ -45,6 +51,7 @@ async function main() {
 
     if (await tx.listing.count() === 0) {
       let broker = await tx.user.findFirst({ where: { role: 'broker', status: 'active' } });
+      const createDemoAccounts = DEMO_MODE && !broker;
       if (!broker) {
         // Never overwrite an existing account that happens to use the demo phone.
         if (await tx.user.findUnique({ where: { phone: DEMO_BROKER_PHONE } })) {
@@ -55,7 +62,8 @@ async function main() {
             id: DEMO_BROKER_ID,
             name: 'مكتب عقاري التجريبي',
             phone: DEMO_BROKER_PHONE,
-            password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
+            password: await bcrypt.hash(createDemoAccounts ? DEMO_PASSWORD : randomBytes(32).toString('hex'), 10),
+            ...(createDemoAccounts && { listingCredits: 10 }),
             role: 'broker',
             status: 'active',
             adLicense: 'DEMO-BROKER',
@@ -134,6 +142,33 @@ async function main() {
         },
       });
       console.log('Created 3 approved demo listings and 1 pending demo listing.');
+      if (createDemoAccounts) {
+        await tx.user.create({
+          data: {
+            id: DEMO_SEEKER_ID,
+            name: 'باحث عقاري تجريبي',
+            phone: '+200000000002',
+            password: await bcrypt.hash(DEMO_PASSWORD, 10),
+            role: 'seeker',
+            status: 'active',
+          },
+        });
+        const replyAt = new Date();
+        const questionAt = new Date(replyAt.getTime() - 1000);
+        await tx.conversation.create({
+          data: {
+            id: DEMO_CONVERSATION_ID,
+            listingId: DEMO_LISTING_IDS[0],
+            buyerId: DEMO_SEEKER_ID,
+            brokerId: broker.id,
+            createdAt: questionAt,
+            messages: { create: [
+              { id: DEMO_QUESTION_ID, senderId: DEMO_SEEKER_ID, body: 'هل الشقة متاحة للمعاينة هذا الأسبوع؟', createdAt: questionAt, readAt: null },
+              { id: DEMO_REPLY_ID, senderId: broker.id, body: 'نعم، الشقة متاحة. ما اليوم المناسب لك للمعاينة؟', createdAt: replyAt, readAt: null },
+            ] },
+          },
+        });
+      }
     }
 
     return admin;

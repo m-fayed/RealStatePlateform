@@ -30,6 +30,75 @@ test('production startup and seed reject missing credentials before DB access', 
   }
 });
 
+async function applyMigrations(database) {
+  const migrations = new URL('../prisma/migrations/', import.meta.url);
+  const entries = await readdir(migrations, { withFileTypes: true });
+  for (const name of entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
+    database.exec(await readFile(new URL(name + '/migration.sql', migrations), 'utf8'));
+  }
+}
+
+test('shared demo logins require demo mode and survive reseeding', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-demo-logins-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const dotenvPath = path.join(directory, 'empty.env');
+  await writeFile(dotenvPath, '');
+  const id = (suffix) => '00000000-0000-4000-8000-' + String(suffix).padStart(12, '0');
+
+  for (const demoEnabled of [true, false]) {
+    await t.test(demoEnabled ? 'DEMO_MODE=true' : 'DEMO_MODE unset', async () => {
+      const databasePath = path.join(directory, demoEnabled ? 'enabled.db' : 'disabled.db');
+      const database = new DatabaseSync(databasePath);
+      try {
+        await applyMigrations(database);
+        const env = {
+          ...process.env,
+          DOTENV_CONFIG_PATH: dotenvPath,
+          DATABASE_URL: 'file:' + databasePath.replaceAll('\\', '/'),
+          ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'Unique9!StrongValue', ADMIN_PHONE: '+201000000000',
+        };
+        if (demoEnabled) env.DEMO_MODE = 'true';
+        else delete env.DEMO_MODE;
+        const seed = () => promisify(execFile)(process.execPath, ['prisma/seed.js'], {
+          cwd: new URL('../', import.meta.url), env,
+        });
+        await seed();
+
+        const rows = (table) => database.prepare(`SELECT * FROM "${table}" ORDER BY id`).all();
+        const broker = database.prepare('SELECT * FROM User WHERE phone = ?').get('+200000000000');
+        assert.equal(broker.id, id(2));
+        assert.equal(broker.listingCredits, demoEnabled ? 10 : 0);
+        assert.equal(await bcrypt.compare('demo1234', broker.password), demoEnabled);
+        const seekers = rows('User').filter((user) => user.role === 'seeker');
+        const conversations = rows('Conversation');
+        const messages = rows('Message');
+        if (!demoEnabled) {
+          assert.deepEqual([seekers.length, conversations.length, messages.length], [0, 0, 0]);
+          return;
+        }
+
+        assert.equal(seekers.length, 1);
+        const [seeker] = seekers;
+        assert.equal(seeker.id, id(8));
+        assert.equal(seeker.phone, '+200000000002');
+        assert.equal(seeker.status, 'active');
+        assert.ok(await bcrypt.compare('demo1234', seeker.password));
+        assert.deepEqual(conversations.map((row) => [row.id, row.listingId, row.buyerId, row.brokerId]), [
+          [id(9), id(3), seeker.id, broker.id],
+        ]);
+        assert.deepEqual(messages.map((row) => [row.id, row.conversationId, row.senderId, row.readAt]), [
+          [id(10), id(9), seeker.id, null], [id(11), id(9), broker.id, null],
+        ]);
+        assert.ok(messages[0].createdAt < messages[1].createdAt);
+        const snapshot = () => ['User', 'Listing', 'Conversation', 'Message', 'Transaction'].map(rows);
+        const firstRun = snapshot();
+        await seed();
+        assert.deepEqual(snapshot(), firstRun);
+      } finally { database.close(); }
+    });
+  }
+});
+
 test('production requires a strong JWT secret before database access', async () => {
   const env = { NODE_ENV: 'production', ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'Unique9!StrongValue' };
   for (const JWT_SECRET of [undefined, '', 'a'.repeat(64), 'abcD123!'.repeat(4), 'replace-with-a-long-random-string', 'abcdefghijklmnopqrstuvwxyz012345', 'f8b2c9a4e7d1 ' + '0'.repeat(32), 'f8b2c9a4e7d10365']) {
@@ -77,10 +146,7 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
     const databasePath = path.join(directory, 'test.db');
     const database = new DatabaseSync(databasePath);
     try {
-      const migrations = new URL('../prisma/migrations/', import.meta.url);
-      for (const entry of (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-        database.exec(await readFile(new URL(`${entry.name}/migration.sql`, migrations), 'utf8'));
-      }
+      await applyMigrations(database);
     } finally { database.close(); }
     process.env.DATABASE_URL = `file:${databasePath.replaceAll('\\', '/')}`;
     process.env.UPLOADS_DIR = path.join(directory, 'uploads');

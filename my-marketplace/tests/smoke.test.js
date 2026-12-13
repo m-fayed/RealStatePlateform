@@ -22,6 +22,23 @@ test('frontend renders authentication, listing editing and protected content', a
   } finally { await server.close(); }
 });
 
+test('demo login buttons are visible only with the frontend demo flag enabled', async () => {
+  for (const flag of ['true', 'false']) {
+    const server = await createServer({
+      define: { 'import.meta.env.VITE_DEMO_MODE': JSON.stringify(flag) },
+      server: { middlewareMode: true, hmr: false },
+      appType: 'custom',
+    });
+    try {
+      const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+      const login = renderScreen('auth');
+      for (const label of ['تجربة حساب الباحث', 'تجربة حساب المسوق']) {
+        assert.equal(login.includes(label), flag === 'true');
+      }
+    } finally { await server.close(); }
+  }
+});
+
 test('production frontend bundles successfully with Arabic RTL entry point', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-smoke-build-'));
   try {

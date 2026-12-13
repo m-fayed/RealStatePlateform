@@ -41,6 +41,11 @@ export default function Auth() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
+  const fillDemoLogin = (phone) => {
+    setFormData((prev) => ({ ...prev, phone, password: 'demo1234' }));
+    setError('');
+  };
+
   const handleLogin = async (e) => {
     e.preventDefault();
     setError('');
@@ -249,6 +254,19 @@ export default function Auth() {
                   </button>
                 </p>
               </form>
+            )}
+
+            {mode === 'login' && import.meta.env.VITE_DEMO_MODE === 'true' && (
+              <section className="mt-5 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200">
+                <h3 className="text-sm font-bold text-slate-900">جرّب المنصة بحساب جاهز</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                  هذه نسخة تجريبية. الحسابات التي تسجّلها بنفسك مؤقتة وقد تختفي. اختر حساباً لملء البيانات ثم اضغط على «تسجيل الدخول».
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000002')}>تجربة حساب الباحث</button>
+                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000000')}>تجربة حساب المسوق</button>
+                </div>
+              </section>
             )}
 
             {mode === 'register-seeker' && (
