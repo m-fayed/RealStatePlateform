@@ -58,7 +58,7 @@ export async function listListings(req, res, next) {
     if (q) {
       const term = String(q);
       const pattern = `%${term}%`;
-      conditions.push(Prisma.sql`(l."title" LIKE ${pattern} OR l."description" LIKE ${pattern} OR l."area" LIKE ${pattern})`);
+      conditions.push(Prisma.sql`(l."title" ILIKE ${pattern} OR l."description" ILIKE ${pattern} OR l."area" ILIKE ${pattern})`);
     }
 
     const requestedOrder =
@@ -66,7 +66,8 @@ export async function listListings(req, res, next) {
       sort === 'price_desc' ? Prisma.sql`l."price" DESC` :
       sort === 'oldest' ? Prisma.sql`l."createdAt" ASC` :
       Prisma.sql`l."createdAt" DESC`;
-    const now = Date.now();
+    // Prisma binds Date as timestamptz; stored timestamps use UTC without a zone.
+    const now = new Date();
 
     // Apply boost tiers in SQL before LIMIT so older active boosts are not
     // excluded by the requested sort's first 100 rows.
@@ -76,9 +77,9 @@ export async function listListings(req, res, next) {
       INNER JOIN "User" AS b ON b."id" = l."brokerId"
       WHERE ${Prisma.join(conditions, ' AND ')}
       ORDER BY CASE
-        WHEN l."isFeatured" = 1 AND l."featureType" = 'premium' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 3
-        WHEN l."isFeatured" = 1 AND l."featureType" = 'top' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 2
-        WHEN l."isFeatured" = 1 AND l."featureType" = 'badge' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > ${now}) THEN 1
+        WHEN l."isFeatured" = true AND l."featureType" = 'premium' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 3
+        WHEN l."isFeatured" = true AND l."featureType" = 'top' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 2
+        WHEN l."isFeatured" = true AND l."featureType" = 'badge' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 1
         ELSE 0
       END DESC, ${requestedOrder}
       LIMIT 100

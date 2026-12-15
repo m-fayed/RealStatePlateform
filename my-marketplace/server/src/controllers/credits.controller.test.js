@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import process from 'node:process';
 import { test } from 'node:test';
-import prisma from '../lib/prisma.js';
-import { getPackages, purchaseCredits } from './credits.controller.js';
+import { createTestDatabase } from '../../test/database.js';
+const database = await createTestDatabase();
+const prisma = database.prisma;
+const { getPackages, purchaseCredits } = await import('./credits.controller.js');
 
-test('mock payments fail closed; Vodafone Cash still awaits review', async () => {
+test('mock payments fail closed; Vodafone Cash still awaits review', async (t) => {
+  t.after(() => database.cleanup());
   const originalEnv = {
     NODE_ENV: process.env.NODE_ENV,
     ENABLE_MOCK_PAYMENTS: process.env.ENABLE_MOCK_PAYMENTS,

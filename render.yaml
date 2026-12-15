@@ -5,10 +5,12 @@ services:
     plan: free
     rootDir: my-marketplace/server
     buildCommand: npm install && npx prisma generate
-    startCommand: npx prisma migrate deploy && node prisma/seed.js && node src/index.js
+    startCommand: node src/index.js
     envVars:
       - key: DATABASE_URL
-        value: "file:./demo.db"
+        sync: false
+      - key: DIRECT_URL
+        sync: false
       - key: NODE_ENV
         value: "production"
       - key: ENABLE_MOCK_PAYMENTS

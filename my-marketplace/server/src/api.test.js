@@ -1,34 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import process from 'node:process';
-import { DatabaseSync } from 'node:sqlite';
+import { createTestDatabase } from '../test/database.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
 test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-api-'));
-  const previous = Object.fromEntries(['DATABASE_URL', 'JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS', 'VODAFONE_CASH_WALLET', 'INSTAPAY_ACCOUNT'].map((key) => [key, process.env[key]]));
+  const previous = Object.fromEntries(['JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS', 'VODAFONE_CASH_WALLET', 'INSTAPAY_ACCOUNT'].map((key) => [key, process.env[key]]));
   let prisma;
+  let database;
   let server;
   try {
-    const databasePath = path.join(directory, 'test.db');
-    const database = new DatabaseSync(databasePath);
-    try {
-      const migrations = new URL('../prisma/migrations/', import.meta.url);
-      for (const entry of (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-        database.exec(await readFile(new URL(`${entry.name}/migration.sql`, migrations), 'utf8'));
-      }
-    } finally { database.close(); }
-    process.env.DATABASE_URL = `file:${databasePath.replaceAll('\\', '/')}`;
+    database = await createTestDatabase();
+    prisma = database.prisma;
     process.env.JWT_SECRET = 'isolated-api-test-secret';
     process.env.NODE_ENV = 'production';
     process.env.ENABLE_MOCK_PAYMENTS = 'true';
     process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
     process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
-    prisma = (await import('./lib/prisma.js')).default;
     const password = await bcrypt.hash('BrokerPass9!', 4);
     const account = (name, role, status = 'active') => prisma.user.create({ data: { name, phone: name, password, role, status, adLicense: 'TEST' } });
     const broker = await account('BrokerPhone', 'broker');
@@ -200,11 +189,10 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    if (prisma) await prisma.$disconnect();
+    if (database) await database.cleanup();
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    await rm(directory, { recursive: true, force: true });
   }
 });

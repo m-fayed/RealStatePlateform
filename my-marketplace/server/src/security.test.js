@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, readdir, rm, writeFile, utimes, access } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, utimes, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
-import { DatabaseSync } from 'node:sqlite';
+import { createTestDatabase } from '../test/database.js';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { validateAdminConfig, validateStartupConfig, createRateLimit } from './lib/security.js';
@@ -24,19 +24,12 @@ test('admin credentials must be explicit and strong', () => {
 
 test('production startup and seed reject missing credentials before DB access', async () => {
   for (const entry of ['index.js', '../prisma/seed.js']) {
-    await assert.rejects(promisify(execFile)(process.execPath, [new URL(entry, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], {
-      env: { ...process.env, NODE_ENV: 'production', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', DATABASE_URL: 'file:/nonexistent/security-test.db' },
+    await assert.rejects(promisify(execFile)(process.execPath, ['--experimental-test-module-mocks', 'test/run-entry.js', entry === 'index.js' ? '../src/index.js' : '../prisma/seed.js'], {
+      env: { ...process.env, NODE_ENV: 'production', ADMIN_EMAIL: '', ADMIN_PASSWORD: '' },
     }), (error) => error.code === 1 && /ADMIN_EMAIL/.test(error.stderr));
   }
 });
 
-async function applyMigrations(database) {
-  const migrations = new URL('../prisma/migrations/', import.meta.url);
-  const entries = await readdir(migrations, { withFileTypes: true });
-  for (const name of entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort()) {
-    database.exec(await readFile(new URL(name + '/migration.sql', migrations), 'utf8'));
-  }
-}
 
 test('shared demo logins require demo mode and survive reseeding', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-demo-logins-'));
@@ -47,31 +40,30 @@ test('shared demo logins require demo mode and survive reseeding', async (t) => 
 
   for (const demoEnabled of [true, false]) {
     await t.test(demoEnabled ? 'DEMO_MODE=true' : 'DEMO_MODE unset', async () => {
-      const databasePath = path.join(directory, demoEnabled ? 'enabled.db' : 'disabled.db');
-      const database = new DatabaseSync(databasePath);
+      const database = await createTestDatabase({ inject: false });
+      const prisma = database.prisma;
       try {
-        await applyMigrations(database);
         const env = {
           ...process.env,
           DOTENV_CONFIG_PATH: dotenvPath,
-          DATABASE_URL: 'file:' + databasePath.replaceAll('\\', '/'),
+          TEST_DATABASE_URL: database.url,
           ADMIN_EMAIL: 'admin@example.com', ADMIN_PASSWORD: 'Unique9!StrongValue', ADMIN_PHONE: '+201000000000',
         };
         if (demoEnabled) env.DEMO_MODE = 'true';
         else delete env.DEMO_MODE;
-        const seed = () => promisify(execFile)(process.execPath, ['prisma/seed.js'], {
+        const seed = () => promisify(execFile)(process.execPath, ['--experimental-test-module-mocks', 'test/run-entry.js', '../prisma/seed.js'], {
           cwd: new URL('../', import.meta.url), env,
         });
         await seed();
 
-        const rows = (table) => database.prepare(`SELECT * FROM "${table}" ORDER BY id`).all();
-        const broker = database.prepare('SELECT * FROM User WHERE phone = ?').get('+200000000000');
+        const rows = (model) => prisma[model].findMany({ orderBy: { id: 'asc' } });
+        const broker = await prisma.user.findUniqueOrThrow({ where: { phone: '+200000000000' } });
         assert.equal(broker.id, id(2));
         assert.equal(broker.listingCredits, demoEnabled ? 10 : 0);
         assert.equal(await bcrypt.compare('demo1234', broker.password), demoEnabled);
-        const seekers = rows('User').filter((user) => user.role === 'seeker');
-        const conversations = rows('Conversation');
-        const messages = rows('Message');
+        const seekers = (await rows('user')).filter((user) => user.role === 'seeker');
+        const conversations = await rows('conversation');
+        const messages = await rows('message');
         if (!demoEnabled) {
           assert.deepEqual([seekers.length, conversations.length, messages.length], [0, 0, 0]);
           return;
@@ -90,11 +82,11 @@ test('shared demo logins require demo mode and survive reseeding', async (t) => 
           [id(10), id(9), seeker.id, null], [id(11), id(9), broker.id, null],
         ]);
         assert.ok(messages[0].createdAt < messages[1].createdAt);
-        const snapshot = () => ['User', 'Listing', 'Conversation', 'Message', 'Transaction'].map(rows);
-        const firstRun = snapshot();
+        const snapshot = () => Promise.all(['user', 'listing', 'conversation', 'message', 'transaction'].map(rows));
+        const firstRun = await snapshot();
         await seed();
-        assert.deepEqual(snapshot(), firstRun);
-      } finally { database.close(); }
+        assert.deepEqual(await snapshot(), firstRun);
+      } finally { await database.cleanup(); }
     });
   }
 });
@@ -106,8 +98,8 @@ test('production requires a strong JWT secret before database access', async () 
   }
   assert.doesNotThrow(() => validateStartupConfig({ ...env, JWT_SECRET: 'f8b2c9a4e7d10365b0a9d6e2c5f18473' }));
   assert.doesNotThrow(() => validateStartupConfig({ NODE_ENV: 'development' }));
-  await assert.rejects(promisify(execFile)(process.execPath, [new URL('index.js', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], {
-    env: { ...process.env, ...env, JWT_SECRET: '', DATABASE_URL: 'file:/nonexistent/security-test.db' },
+  await assert.rejects(promisify(execFile)(process.execPath, ['--experimental-test-module-mocks', 'test/run-entry.js', '../src/index.js'], {
+    env: { ...process.env, ...env, JWT_SECRET: '' },
   }), (error) => error.code === 1 && /JWT_SECRET/.test(error.stderr));
 });
 
@@ -134,26 +126,21 @@ test('failed-login slots expire after fifteen minutes and successes do not count
 test('auth, private documents, file signatures, upload limits and cleanup', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-security-'));
   const previous = {
-    DATABASE_URL: process.env.DATABASE_URL,
     UPLOADS_DIR: process.env.UPLOADS_DIR,
     JWT_SECRET: process.env.JWT_SECRET,
     VODAFONE_CASH_WALLET: process.env.VODAFONE_CASH_WALLET,
     INSTAPAY_ACCOUNT: process.env.INSTAPAY_ACCOUNT,
   };
   let prisma;
+  let database;
   let server;
   try {
-    const databasePath = path.join(directory, 'test.db');
-    const database = new DatabaseSync(databasePath);
-    try {
-      await applyMigrations(database);
-    } finally { database.close(); }
-    process.env.DATABASE_URL = `file:${databasePath.replaceAll('\\', '/')}`;
+    database = await createTestDatabase();
+    prisma = database.prisma;
     process.env.UPLOADS_DIR = path.join(directory, 'uploads');
     process.env.JWT_SECRET = 'test-only-secret';
     process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
     process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
-    prisma = (await import('./lib/prisma.js')).default;
     const uploads = await import('./lib/uploads.js');
     await uploads.initializeUploads();
     const password = await bcrypt.hash('TestPass9!', 4);
@@ -264,7 +251,7 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    if (prisma) await prisma.$disconnect();
+    if (database) await database.cleanup();
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;

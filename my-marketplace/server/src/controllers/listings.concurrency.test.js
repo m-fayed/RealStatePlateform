@@ -1,33 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import process from 'node:process';
-import { DatabaseSync } from 'node:sqlite';
+import { createTestDatabase } from '../../test/database.js';
 import express from 'express';
 
 test('parallel creates and boosts cannot overspend, and failed writes refund the debit', async (t) => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'listing-credit-race-'));
-  const databasePath = path.join(directory, 'test.db');
-  const previousUrl = process.env.DATABASE_URL;
   let prisma;
+  let database;
   let server;
   try {
-    const database = new DatabaseSync(databasePath);
-    try {
-      const migrations = new URL('../../prisma/migrations/', import.meta.url);
-      for (const entry of (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-        database.exec(await readFile(new URL(`${entry.name}/migration.sql`, migrations), 'utf8'));
-      }
-      // Enforce the invariant at every write during this test, not just at the end.
-      database.exec(`CREATE TRIGGER prevent_negative_credits BEFORE UPDATE OF listingCredits ON User
-        WHEN NEW.listingCredits < 0 BEGIN SELECT RAISE(ABORT, 'negative balance'); END;`);
-    } finally {
-      database.close();
-    }
-    process.env.DATABASE_URL = `file:${databasePath.replaceAll('\\', '/')}`;
-    prisma = (await import('../lib/prisma.js')).default;
+    database = await createTestDatabase();
+    prisma = database.prisma;
+    await prisma.$executeRawUnsafe('CREATE FUNCTION prevent_negative_credits() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."listingCredits" < 0 THEN RAISE EXCEPTION \'negative balance\'; END IF; RETURN NEW; END $$');
+    await prisma.$executeRawUnsafe('CREATE TRIGGER prevent_negative_credits BEFORE UPDATE OF "listingCredits" ON "User" FOR EACH ROW EXECUTE FUNCTION prevent_negative_credits()');
     const { createListing, boostListing } = await import('./listings.controller.js');
     const broker = await prisma.user.create({ data: {
       name: 'Test Broker', phone: 'test-broker', password: 'unused', role: 'broker',
@@ -91,8 +75,8 @@ test('parallel creates and boosts cannot overspend, and failed writes refund the
     });
     await t.test('listing write failure rolls back deducted credits', async () => {
       await prisma.user.update({ where: { id: broker.id }, data: { listingCredits: 1 } });
-      await prisma.$executeRawUnsafe(`CREATE TRIGGER reject_test_listing BEFORE INSERT ON Listing
-        BEGIN SELECT RAISE(ABORT, 'simulated write failure'); END;`);
+      await prisma.$executeRawUnsafe("CREATE FUNCTION reject_test_listing() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'simulated write failure'; END $$");
+      await prisma.$executeRawUnsafe('CREATE TRIGGER reject_test_listing BEFORE INSERT ON "Listing" FOR EACH ROW EXECUTE FUNCTION reject_test_listing()');
       const count = await prisma.listing.count();
       assert.equal((await post('/listings', payload)).status, 500);
       assert.equal(await balance(), 1);
@@ -100,9 +84,6 @@ test('parallel creates and boosts cannot overspend, and failed writes refund the
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    if (prisma) await prisma.$disconnect();
-    if (previousUrl === undefined) delete process.env.DATABASE_URL;
-    else process.env.DATABASE_URL = previousUrl;
-    await rm(directory, { recursive: true, force: true });
+    if (database) await database.cleanup();
   }
 });

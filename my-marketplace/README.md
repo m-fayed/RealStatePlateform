@@ -2,7 +2,7 @@
 
 Arabic RTL marketplace for seekers and manually reviewed brokers. The current
 implementation uses React 19, Vite 8, Tailwind CSS 4 and Axios; an Express REST
-API with Zod validation, bcrypt/JWT authentication; and **SQLite through Prisma 6**.
+API with Zod validation, bcrypt/JWT authentication; and **PostgreSQL through Prisma 6**.
 
 This is a tested development baseline, not a production-readiness certification.
 Card/Fawry have no real payment gateway. OTP, password recovery, notifications,
@@ -10,8 +10,8 @@ government license verification, reviews and favorites are not implemented.
 
 ## Requirements and setup
 
-Use Node.js **22.14+** (Node 22 is used in CI) and npm. Tests use Node's built-in
-SQLite API. Install both applications; the server lint command shares ESLint
+Use Node.js **22.14+** (Node 22 is used in CI), npm and PostgreSQL (local or Neon).
+Install both applications; the server lint command shares ESLint
 packages installed at the frontend root, with its own Node-only configuration.
 
 From `my-marketplace/`:
@@ -30,7 +30,9 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | `DEMO_MODE` | Server seed flag for shared visitor accounts on a fresh demo database. Defaults to off. |
 | `VITE_DEMO_MODE` | Frontend build flag for the demo login buttons. Defaults to off. |
 | `PORT` | API listener: `5002` |
-| `DATABASE_URL` | `file:./dev.db`, relative to the Prisma schema directory |
+| `DATABASE_URL` | Required PostgreSQL application URL; use Neon's pooled endpoint with TLS |
+| `DIRECT_URL` | Required direct PostgreSQL endpoint for Prisma migration tooling, with TLS |
+| `TEST_DATABASE_URL` | Separate disposable PostgreSQL database for tests; direct endpoint and CREATE SCHEMA permission |
 | `CORS_ORIGIN` | Allowed frontend origins, comma-separated; default `http://localhost:5173` |
 | `JWT_SECRET` | Required JWT signing secret; never commit it |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Required by seed and production startup |
@@ -45,7 +47,13 @@ Admin passwords must have 12–72 characters, uppercase/lowercase, a digit and a
 symbol; placeholder passwords are rejected. Account registration requires 8–72
 characters. Login remains phone/password based; JWTs expire after seven days.
 
-Initialize the database from `server/`:
+Create an empty PostgreSQL database (or a Neon project/database). Copy Neon's
+pooled endpoint into `DATABASE_URL` and its direct endpoint into `DIRECT_URL`,
+using the same database and role, with `sslmode=require`. Keep both values in
+private environment settings. URL-encode special characters in credentials.
+For local PostgreSQL, both variables may use the same direct endpoint.
+
+Initialize the database manually from `server/` before starting the API:
 
 ```sh
 npx prisma generate
@@ -53,6 +61,18 @@ npx prisma migrate deploy
 # Configure ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_PHONE first:
 npm run seed
 ```
+
+Run `npx prisma migrate deploy` as an explicit deployment step for every schema
+release, and `npm run seed` manually once per environment after configuring the
+admin credentials. Vercel cold starts, Render startup and Docker startup do not
+run either command. Use a controlled workstation or deployment job with the
+direct endpoint and all required server environment variables. Docker runtime
+installs omit development tooling, so run the deploy commands from a full server
+installation rather than relying on a runtime `npx` download.
+
+This baseline initializes an empty PostgreSQL database. It does not transfer
+existing data or migration bookkeeping from the former database. Preserve any
+existing data separately before choosing a cutover procedure.
 
 Seed creates the admin matching `ADMIN_PHONE` only if that phone does not exist;
 existing accounts and passwords are preserved. If the listings table is empty,
@@ -100,8 +120,8 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 ## Architecture
 
 `src/pages` → `src/services` (Axios/Bearer JWT) → `server/src/routes` → middleware
-and controllers → Prisma → SQLite. Serializers translate database camelCase to
-API snake_case. Files live on disk, while their URLs are stored in SQLite.
+and controllers → Prisma → PostgreSQL. Serializers translate database camelCase to
+API snake_case. Files live on disk, while their URLs are stored in PostgreSQL.
 
 ```text
 realEstate/
@@ -114,7 +134,7 @@ realEstate/
     eslint.config.js        Browser/React source and Node tooling scopes
     server/
       src/                  Express routes, middleware, controllers and tests
-      prisma/               SQLite schema, migrations and explicit admin seed
+      prisma/               PostgreSQL schema, migrations and explicit admin seed
       uploads/public/       Public photos
       uploads/private/      Protected documents and ownership metadata
       eslint.config.js      Node-only rules
@@ -134,10 +154,17 @@ npm run build
 
 Frontend tests render real React components for login, listing editing and role
 guards, then build to a disposable temporary directory. They are smoke tests,
-not full browser end-to-end tests. API tests use isolated temporary SQLite files,
-apply every migration and send HTTP requests to ephemeral local ports. They do
-not seed or modify the development database. Node may print its SQLite experimental
-warning; Vite may report a non-fatal bundle-size warning.
+not full browser end-to-end tests. Export `TEST_DATABASE_URL` in the shell before
+running server tests; it must point to a separate disposable PostgreSQL database,
+preferably through a direct endpoint, with permission to create/drop schemas.
+Tests fail immediately if it is absent. Each database fixture creates a random
+schema, applies baseline DDL there and drops that schema on cleanup. Application
+clients and seed subprocesses receive explicitly injected test clients; tests do
+not set or use `DATABASE_URL`. An interrupted process can leave `aqari_test_*`
+schemas in the disposable database; remove only those schemas after checking
+that no test process is running. The test command enables Node's experimental
+module mocks to inject clients without changing production database/auth logic.
+Vite may report a non-fatal bundle-size warning.
 
 GitHub Actions runs both lint commands and both test suites on pushes and pull
 requests. Passing local tests does not mean the hosted workflow has already run.
@@ -147,7 +174,8 @@ requests. Passing local tests does not mean the hosted workflow has already run.
 1. Import the Git repository into one free Vercel project. Set Root Directory to
    `my-marketplace`, framework preset to **Vite**, Node.js version to **22.x**,
    build command to `npm run build`, and output directory to `dist`.
-2. Set the Vercel environment variables `DATABASE_URL=file:/tmp/demo.db`,
+2. Set the Vercel environment variables `DATABASE_URL` (Neon pooled endpoint),
+   `DIRECT_URL` (Neon direct endpoint),
    `NODE_ENV=production`, `ENABLE_MOCK_PAYMENTS=false`, `DEMO_MODE=true`,
    `VITE_DEMO_MODE=true`, `JWT_SECRET`,
    `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PHONE`, and `ADMIN_PASSWORD`.
@@ -158,11 +186,15 @@ requests. Passing local tests does not mean the hosted workflow has already run.
    `CORS_ORIGIN` is not needed for same-origin requests. Leave `UPLOADS_DIR` unset
    to use `/tmp/uploads` in the function. Do not expose server secrets through
    variables prefixed with `VITE_`.
-3. Deploy. `vercel.json` installs both applications' dependencies and generates
+3. Before deploying, run `npx prisma migrate deploy` and then `npm run seed`
+   manually from `server/` with this environment's database and admin settings.
+   `TEST_DATABASE_URL` belongs only in a local/CI test environment and must point
+   to a different disposable database; it is not needed by the hosted API.
+4. Deploy. `vercel.json` installs both applications' dependencies and generates
    the Prisma client, including the Vercel engine. It forwards `/api/*` and
    `/uploads/*` to `api/index.js` and falls back to `/index.html` for BrowserRouter.
    On the first API request per function instance, the adapter validates startup
-   credentials, runs migrations and seed once, initializes uploads and cleans
+   credentials, requires `DATABASE_URL`, initializes uploads and cleans
    orphan files before serving Express requests. Setup failures return plain HTTP
    500 responses. Open the Vercel site and verify the listings and admin login.
 
@@ -186,9 +218,9 @@ When the listings table is empty, seed creates these approved, active examples
 | فيلا للبيع في الشيخ زايد | 12,500,000 | الجيزة | الشيخ زايد |
 
 On the disposable demo, visitors can choose a role on the login page to fill the
-form, then press **تسجيل الدخول**. Newly registered accounts are temporary and
-can disappear when a request reaches another instance. The shared accounts have
-the same IDs and credentials on each fresh instance.
+form, then press **تسجيل الدخول**. Newly registered accounts persist in the shared
+PostgreSQL database across function instances. Shared demo accounts keep the
+fixed IDs created by the unchanged seed.
 
 | Demo role | Phone | Password |
 | --- | --- | --- |
@@ -203,68 +235,42 @@ new demo broker receives a random password and zero credits. Seed preserves
 existing accounts and skips the shared logins when it reuses an active broker.
 For the buttons to appear, set `VITE_DEMO_MODE=true` before building the frontend.
 
-**Free-tier limits:** cold starts take a few seconds while migrations and seed
-run. SQLite data and uploads live in `/tmp` and reset when the function instance
-is recycled; the database is migrated and reseeded automatically on the next cold
-start. Each instance has its own isolated database and uploads, so concurrent
-instances do not share changes or uploaded files. There is no hourly cleanup job
-in the function; orphan cleanup runs during initialization. Requests are subject
-to Vercel's function duration and payload limits. This is a disposable demo only,
-not suitable for production data.
+**Free-tier limits:** PostgreSQL data is shared across instances and survives
+function recycling. Neon may suspend idle compute, adding connection latency.
+Uploads still live in `/tmp/uploads` on Vercel: they are ephemeral, can disappear
+when an instance is recycled, and are not shared across instances. Database rows
+may therefore reference missing uploaded files. Bundled demo photos remain
+available as static assets. There is no hourly cleanup job in the function;
+orphan cleanup runs during initialization. Vercel duration and payload limits
+still apply. Durable uploads need a separate storage project; this migration
+does not change the uploads implementation.
 
 ## Deployment limits
 
-### Durable SQLite storage and recovery
+### PostgreSQL backups and uploads recovery
 
-Set `DATABASE_URL` to an absolute SQLite file on a persistent mounted volume
-(for example `file:/var/lib/marketplace/pilot.db` or
-`file:D:/marketplace-data/pilot.db`) and `UPLOADS_DIR` to an absolute directory
-on that volume (`/var/lib/marketplace/uploads` or `D:/marketplace-data/uploads`).
-Relative SQLite paths resolve from `server/prisma`; the development defaults
-are checkout-local and are not suitable for durable deployment. Startup prints
-`[STORAGE WARNING]` for checkout-local or known temporary/cache locations.
-This is a path heuristic: it cannot establish whether a host/container volume
-survives replacement. Verify the mount's persistence with your host.
+Use the PostgreSQL hosting provider's backups (for example Neon's restore/branch
+facilities) and verify the retention, access controls and recovery options of your
+plan. Database backups do not include uploaded files. The `npm run backup` and
+`npm run restore` commands are disabled with a nonzero exit and an explanatory
+message. Their former combined database/uploads snapshot cannot provide a
+PostgreSQL backup, so the entire command is disabled rather than silently
+producing an incomplete snapshot. They no longer copy uploads.
 
-Run these commands from the project root with Node 22.14+. **Stop the API,
-cleanup jobs and every other database/upload writer first**, and keep them
-stopped until backup or restore finishes. `--offline` acknowledges that
-requirement; the commands cannot stop external writers for you. A SQLite
-`VACUUM INTO` snapshot includes committed WAL data, while an offline window
-keeps that snapshot consistent with uploaded files and private metadata.
+On a host with durable local uploads, set `UPLOADS_DIR` to an absolute persistent
+mount path. Separately copy and back up the entire uploads directory, including
+public photos, private documents and ownership metadata, to protected durable
+storage. Stop the API, cleanup jobs and all other writers during coordinated
+backup or restore. Coordinate the provider's database restore point with the
+uploads snapshot; restart only after both are restored and verified. Vercel's
+temporary upload directory provides no durable backup guarantee.
 
-```sh
-npm run backup --prefix server -- D:/marketplace-backups --offline
-# Use the exact timestamped folder printed by backup:
-npm run restore --prefix server -- D:/marketplace-backups/<timestamp-uuid> --offline
-```
+Startup warns about checkout-local and recognizable temporary upload paths;
+it does not treat the PostgreSQL database as a local file or print its URL.
+Warnings cannot prove mount durability. Verify your host's persistence and
+practice a provider-assisted recovery with a separate uploads restore.
 
-In Windows PowerShell, use `npm.cmd` in place of `npm` for these commands so
-the PowerShell npm shim preserves `--offline` and the argument separator.
-
-Choose a backup root outside both the live database path and uploads tree,
-on separate durable storage outside the checkout. Every backup creates a unique
-timestamped folder containing `database.sqlite`, `uploads/` and a SHA-256
-manifest; incomplete backups retain no published snapshot. Copy completed
-snapshots to another device/service, protect access (they include private
-documents and account data), and apply your own retention policy.
-
-Restore reads the current `server/.env`/environment, so it can recover to a new
-host and different absolute paths. It validates checksums and SQLite integrity
-before writing and refuses existing database files, SQLite sidecars or uploads.
-Move any existing database, `-wal`, `-shm`, `-journal` files and entire uploads
-directory to a safe holding location first; do not discard your only copy.
-For an empty/new host, just provision the durable parent directories and set
-the environment. After restore succeeds, restart the API with the same storage
-configuration and verify its data and files. If a restore is interrupted, move
-its partial live output aside before retrying. Restore does not migrate schemas;
-use the application version matching the backup, then follow normal migrations.
-
-`npm test --prefix server` includes a real CLI recovery drill: create SQLite
-rows and public/private files, back up, delete live storage, restore and verify
-the recovered bytes and rows. It also tests overwrite and corruption rejection.
-
-Use persistent storage and back up SQLite and uploads together. Rate limits are
+Rate limits are
 process-local (five failed logins and twenty uploads per IP per fifteen minutes);
 multiple instances need a shared limiter. Configure trusted reverse proxies
 deliberately. Files older than 24 hours are removed only when unreferenced.

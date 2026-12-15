@@ -1,30 +1,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import process from 'node:process';
-import { DatabaseSync } from 'node:sqlite';
+import { createTestDatabase } from '../test/database.js';
 import jwt from 'jsonwebtoken';
 import { serializeBrokerPublic } from './lib/serializers.js';
 
 test('listing ownership, moderation, suspension and paginated read receipts', async (t) => {
-  const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-workflows-'));
-  const previous = { DATABASE_URL: process.env.DATABASE_URL, JWT_SECRET: process.env.JWT_SECRET };
+  const previous = { JWT_SECRET: process.env.JWT_SECRET };
   let prisma;
+  let database;
   let server;
   try {
-    const filename = path.join(directory, 'test.db');
-    const database = new DatabaseSync(filename);
-    try {
-      const migrations = new URL('../prisma/migrations/', import.meta.url);
-      for (const entry of (await readdir(migrations, { withFileTypes: true })).filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
-        database.exec(await readFile(new URL(`${entry.name}/migration.sql`, migrations), 'utf8'));
-      }
-    } finally { database.close(); }
-    process.env.DATABASE_URL = `file:${filename.replaceAll('\\', '/')}`;
+    database = await createTestDatabase();
+    prisma = database.prisma;
     process.env.JWT_SECRET = 'test-workflows-secret';
-    prisma = (await import('./lib/prisma.js')).default;
     const user = (name, role, status = 'active') => prisma.user.create({ data: { name, phone: name, password: 'unused', role, status, listingCredits: 5, adLicense: 'TEST' } });
     const broker = await user('Broker', 'broker');
     const buyer = await user('Buyer', 'seeker');
@@ -173,6 +162,23 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.ok(response.body.listings.some((row) => row.id === oldBoosted.id));
       assert.equal(response.body.listings[0].broker.is_approved, true);
     });
+    await t.test('PostgreSQL search ignores case and expired boosts lose priority', async () => {
+      const ids = ['search-title', 'search-description', 'search-area'];
+      const now = Date.now();
+      await prisma.listing.createMany({ data: ids.map((id, index) => ({
+        id, brokerId: broker.id, title: index === 0 ? 'MiXeD Search Value' : 'Search fixture',
+        description: index === 1 ? 'MiXeD Search Value' : null,
+        area: index === 2 ? 'MiXeD Search Value' : null,
+        propertyType: 'apartment', offerType: 'sale', price: 100, city: 'Cairo',
+        adLicenseNo: 'TEST', moderationStatus: 'approved',
+        createdAt: new Date(now - index * 1000),
+        isFeatured: index !== 0, featureType: index === 1 ? 'premium' : index === 2 ? 'badge' : null,
+        featuredUntil: index === 1 ? new Date(now - 60_000) : index === 2 ? new Date(now + 60_000) : null,
+      })) });
+      const response = await request('GET', '/listings?q=mixed%20SEARCH%20value');
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body.listings.map((row) => row.id), [ids[2], ids[0], ids[1]]);
+    });
     await t.test('cursor pages are stable, isolated and mark only incoming returned messages read', async () => {
       const created = await request('POST', '/conversations', buyer, { listing_id: listing.id });
       assert.equal(created.status, 201);
@@ -216,11 +222,10 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
-    if (prisma) await prisma.$disconnect();
+    if (database) await database.cleanup();
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
     }
-    await rm(directory, { recursive: true, force: true });
   }
 });

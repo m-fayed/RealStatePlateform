@@ -55,44 +55,37 @@ separately; moving files cannot revoke previously downloaded copies.
 
 Run security regressions with:
 
-    node --test src/security.test.js
+    node --experimental-test-module-mocks --test src/security.test.js
 
-## Durable storage and offline recovery
+Export `TEST_DATABASE_URL` for a separate disposable PostgreSQL database first.
+Tests never use the application database; missing test configuration fails fast.
 
-Production must use absolute paths on persistent mounted storage, for example
-`DATABASE_URL=file:/var/lib/marketplace/pilot.db` and
-`UPLOADS_DIR=/var/lib/marketplace/uploads` (Windows:
-`file:D:/marketplace-data/pilot.db` and `D:/marketplace-data/uploads`).
-Relative database paths are relative to `server/prisma`; default database and
-upload locations inside the checkout are development-only. Startup emits
-`[STORAGE WARNING]` for checkout-local and recognizable temporary/cache paths.
-Warnings are heuristic, not proof of mount durability; confirm persistence
-across redeploys, container replacement and machine restarts yourself.
+## PostgreSQL configuration and recovery
 
-From `server/`, after stopping the API, cleanup and all other writers:
+Use a PostgreSQL database with private environment settings. For Neon, set
+`DATABASE_URL` to the pooled endpoint and `DIRECT_URL` to the direct endpoint
+for the same database/role, both with TLS (`sslmode=require`). Never put database
+credentials in frontend `VITE_` variables, code, logs or version control.
+`TEST_DATABASE_URL` must identify a separate disposable database; test fixtures
+create and drop random schemas there, including seed regression fixtures.
 
-```sh
-npm run backup -- D:/marketplace-backups --offline
-npm run restore -- D:/marketplace-backups/<timestamp-uuid> --offline
-```
+Apply `npx prisma migrate deploy` and run `npm run seed` manually from a full
+`server/` installation with the correct environment before starting a release.
+Neither the serverless adapter nor the Render/Docker startup runs migrations or
+seed. Seed preserves existing accounts/passwords and retains its demo gating.
 
-In Windows PowerShell, use `npm.cmd` instead of `npm` to preserve CLI flags.
+Use the database hosting provider's backups (e.g. Neon), including its documented
+restore procedure and plan retention limits. `npm run backup` and `npm run restore`
+are fully disabled for PostgreSQL and exit with an explanatory error. They no
+longer copy uploads. Back up the entire uploads tree separately, including private
+documents and ownership metadata, on protected durable storage; database provider
+backups contain no uploaded files. Stop all application/upload writers and cleanup
+jobs while coordinating snapshots or restoring, and verify both data and files
+before restarting. Keep a safe previous copy until recovery is verified.
 
-Use the exact folder printed by backup. `--offline` is an explicit acknowledgement
-that writers are stopped, not an automatic process lock. Backups use a SQLite
-snapshot (including committed WAL transactions), the entire uploads tree and a
-checksum manifest. Never back up database and uploads at different times while
-writers run. The backup root must be outside live data; use separate durable
-storage outside the deployment checkout and replicate completed snapshots off-host.
-Restrict backup access: private documents, ownership metadata and password hashes
-are included. Checksums detect accidental corruption, not malicious modification.
-
-Configure the destination host's environment before restoring. Restore validates
-all checksums and SQLite integrity and refuses to overwrite the database, its
-`-wal`/`-shm`/`-journal` sidecars, or uploads directory. With writers stopped,
-move existing live storage to a safe holding location first. Keep it until the
-recovery is verified; interrupted restore output must also be moved aside before
-retrying. Restart only after both database and uploads have restored successfully.
-Use the matching application version before applying later migrations.
-See the README for the full recovery procedure. `npm test` runs a real CLI
-backup/delete/restore regression covering SQLite rows and public/private files.
+Set `UPLOADS_DIR` to an absolute persistent mounted directory on a durable host.
+Startup warnings apply only to local uploads, never to a database file. Confirm
+mount durability yourself. On Vercel uploads remain ephemeral in `/tmp/uploads`,
+are not shared between instances, and can vanish while PostgreSQL rows persist.
+This migration does not add durable uploads. Restrict backup access and practice
+a coordinated provider database restore and separate uploads restore.

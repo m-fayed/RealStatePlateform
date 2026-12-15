@@ -14,4 +14,5 @@ RUN npx prisma generate
 
 RUN mkdir -p /app/uploads && chmod -R 777 /app
 
-CMD ["sh", "-c", "npx prisma migrate deploy && node prisma/seed.js && node src/index.js"]
+# Apply migrations and run seed explicitly before starting this image.
+CMD ["node", "src/index.js"]
