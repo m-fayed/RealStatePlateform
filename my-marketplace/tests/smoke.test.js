@@ -3,7 +3,34 @@ import { test } from 'node:test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { build, createServer } from 'vite';
+
+test('theme is resolved in the head before paint, with saved choices taking precedence', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(script && html.indexOf(script[0]) < html.indexOf('</head>'));
+  for (const stored of [null, 'light', 'dark', 'invalid']) {
+    for (const systemDark of [true, false]) {
+      let dark;
+      runInNewContext(script[1], {
+        localStorage: { getItem: (key) => { assert.equal(key, 'aqari-theme'); return stored; } },
+        matchMedia: (query) => { assert.equal(query, '(prefers-color-scheme: dark)'); return { matches: systemDark }; },
+        document: { documentElement: { classList: { toggle: (name, value) => { assert.equal(name, 'dark'); dark = value; } } } },
+      });
+      assert.equal(dark, stored === 'dark' || (stored !== 'light' && systemDark));
+    }
+  }
+  for (const systemDark of [true, false]) {
+    let dark;
+    runInNewContext(script[1], {
+      localStorage: { getItem: () => { throw new Error('Storage blocked'); } },
+      matchMedia: () => ({ matches: systemDark }),
+      document: { documentElement: { classList: { toggle: (_, value) => { dark = value; } } } },
+    });
+    assert.equal(dark, systemDark);
+  }
+});
 
 test('frontend renders authentication, listing editing and protected content', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });

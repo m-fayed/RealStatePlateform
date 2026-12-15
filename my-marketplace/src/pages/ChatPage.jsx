@@ -22,7 +22,7 @@ function MessageBubble({ message, isMine }) {
         className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed shadow-sm ${
           isMine
             ? 'bg-brand-600 text-white'
-            : 'bg-white text-slate-800 ring-1 ring-slate-200'
+            : 'bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 ring-1 ring-slate-200 dark:ring-slate-700'
         }`}
       >
         <p className="whitespace-pre-wrap break-words">{message.body}</p>
@@ -182,8 +182,8 @@ function ChatConversation() {
   if (error) {
     return (
       <div className="page-container page-section text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">💬</div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">{error}</h2>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">💬</div>
+        <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">{error}</h2>
         <button onClick={() => navigate('/')} className="btn-brand mt-6">العودة للرئيسية</button>
       </div>
     );
@@ -206,7 +206,7 @@ function ChatConversation() {
       <div className="mx-auto flex max-w-3xl flex-col">
         <Link
           to="/inbox"
-          className="mb-3 inline-flex items-center gap-1 self-start text-sm font-medium text-slate-500 transition hover:text-slate-900"
+          className="mb-3 inline-flex items-center gap-1 self-start text-sm font-medium text-slate-500 dark:text-slate-400 transition hover:text-slate-900 dark:hover:text-slate-100"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="9 18 15 12 9 6" />
@@ -220,11 +220,11 @@ function ChatConversation() {
             {initials}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="truncate font-semibold text-slate-900">{counterparty?.name || 'مستخدم'}</p>
+            <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{counterparty?.name || 'مستخدم'}</p>
             {listing && (
               <Link
                 to={`/listings/${listing.id}`}
-                className="mt-0.5 inline-flex items-center gap-1.5 truncate text-xs text-slate-500 hover:text-brand-700"
+                className="mt-0.5 inline-flex items-center gap-1.5 truncate text-xs text-slate-500 dark:text-slate-400 hover:text-brand-700 dark:hover:text-brand-300"
               >
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <rect x="3" y="3" width="18" height="18" rx="2" />
@@ -233,7 +233,7 @@ function ChatConversation() {
                 </svg>
                 <span className="truncate">{listing.title}</span>
                 <span className="shrink-0 text-slate-400">•</span>
-                <span className="shrink-0 font-semibold text-slate-700">{formatCurrency(listing.price)}</span>
+                <span className="shrink-0 font-semibold text-slate-700 dark:text-slate-200">{formatCurrency(listing.price)}</span>
               </Link>
             )}
           </div>
@@ -242,14 +242,14 @@ function ChatConversation() {
         {/* Messages */}
         <div
           ref={scrollRef}
-          className="mt-4 h-[60vh] overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 p-4"
+          className="mt-4 h-[60vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4"
         >
           {nextCursor && <button onClick={loadOlder} disabled={loadingOlder} className="btn-secondary mb-4 w-full">{loadingOlder ? 'جاري التحميل...' : 'تحميل الرسائل السابقة'}</button>}
           {messages.length === 0 ? (
             <div className="flex h-full items-center justify-center text-center">
               <div>
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl">👋</div>
-                <p className="mt-3 text-sm text-slate-600">ابدأ المحادثة بإرسال رسالة.</p>
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 text-2xl">👋</div>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">ابدأ المحادثة بإرسال رسالة.</p>
               </div>
             </div>
           ) : (

@@ -119,7 +119,7 @@ export default function Auth() {
 
   return (
     <div className="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden">
-      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-50 via-white to-brand-50" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-50 dark:from-slate-950 via-white dark:via-slate-900 to-brand-50 dark:to-slate-950" />
       <div
         aria-hidden
         className="absolute inset-0 -z-10 opacity-40"
@@ -140,28 +140,28 @@ export default function Auth() {
                 <path d="M10 21v-6h4v6" />
               </svg>
             </span>
-            <span className="text-xl font-extrabold text-slate-900">عقاري</span>
+            <span className="text-xl font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
           </Link>
 
-          <h1 className="mt-10 text-balance text-4xl font-extrabold leading-[1.15] text-slate-900 lg:text-[2.75rem]">
+          <h1 className="mt-10 text-balance text-4xl font-extrabold leading-[1.15] text-slate-900 dark:text-slate-100 lg:text-[2.75rem]">
             انضمّ إلى أكبر شبكة من
-            <span className="text-brand-700"> المسوقين العقاريين </span>
+            <span className="text-brand-700 dark:text-brand-300"> المسوقين العقاريين </span>
             في مصر.
           </h1>
 
-          <p className="mt-5 max-w-md text-base text-slate-600">
+          <p className="mt-5 max-w-md text-base text-slate-600 dark:text-slate-300">
             مراجعة إدارية لحسابات المسوقين، وإعلانات تُراجَع قبل النشر، وتواصل مباشر بين الباحث والمسوق — مكان واحد لكل احتياجاتك العقارية.
           </p>
 
           <ul className="mt-8 space-y-3.5">
             {VALUE_PROPS.map((line) => (
               <li key={line} className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </span>
-                <span className="text-sm font-medium text-slate-700">{line}</span>
+                <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{line}</span>
               </li>
             ))}
           </ul>
@@ -179,7 +179,7 @@ export default function Auth() {
                     <path d="M10 21v-6h4v6" />
                   </svg>
                 </span>
-                <span className="text-lg font-extrabold text-slate-900">عقاري</span>
+                <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
               </Link>
             </div>
 
@@ -215,7 +215,7 @@ export default function Auth() {
             </div>
 
             {error && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-200">
+              <div className="mb-4 flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950 p-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0">
                   <circle cx="12" cy="12" r="10" />
                   <line x1="12" y1="8" x2="12" y2="12" />
@@ -226,7 +226,7 @@ export default function Auth() {
             )}
 
             {success && (
-              <div className="mb-4 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-700 ring-1 ring-inset ring-emerald-200">
+              <div className="mb-4 flex items-start gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950 p-3 text-sm text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-200 dark:ring-emerald-800">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0">
                   <polyline points="20 6 9 17 4 12" />
                 </svg>
@@ -247,9 +247,9 @@ export default function Auth() {
                 <button type="submit" disabled={loading} className="btn-brand btn-lg w-full">
                   {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}
                 </button>
-                <p className="text-center text-xs text-slate-500">
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
                   لا تملك حساب؟{' '}
-                  <button type="button" onClick={() => switchMode('register-seeker')} className="font-semibold text-brand-700 hover:underline">
+                  <button type="button" onClick={() => switchMode('register-seeker')} className="font-semibold text-brand-700 dark:text-brand-300 hover:underline">
                     أنشئ حساباً جديداً
                   </button>
                 </p>
@@ -257,9 +257,9 @@ export default function Auth() {
             )}
 
             {mode === 'login' && import.meta.env.VITE_DEMO_MODE === 'true' && (
-              <section className="mt-5 rounded-xl bg-slate-50 p-4 ring-1 ring-inset ring-slate-200">
-                <h3 className="text-sm font-bold text-slate-900">جرّب المنصة بحساب جاهز</h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              <section className="mt-5 rounded-xl bg-slate-50 dark:bg-slate-950 p-4 ring-1 ring-inset ring-slate-200 dark:ring-slate-700">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">جرّب المنصة بحساب جاهز</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                   هذه نسخة تجريبية. الحسابات التي تسجّلها بنفسك مؤقتة وقد تختفي. اختر حساباً لملء البيانات ثم اضغط على «تسجيل الدخول».
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -295,7 +295,7 @@ export default function Auth() {
 
             {mode === 'register-broker' && (
               <form onSubmit={handleRegisterBroker} className="space-y-4">
-                <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-inset ring-amber-200">
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950 p-3 text-xs text-amber-800 dark:text-amber-300 ring-1 ring-inset ring-amber-200 dark:ring-amber-800">
                   حساب المسوق يحتاج موافقة الإدارة بعد التسجيل والتحقق من الرخصة.
                 </div>
                 <div>
@@ -332,7 +332,7 @@ export default function Auth() {
             )}
           </div>
 
-          <p className="mt-4 text-center text-xs text-slate-500">
+          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
             بإنشائك حساباً فأنت توافق على شروط الاستخدام وسياسة الخصوصية.
           </p>
         </div>

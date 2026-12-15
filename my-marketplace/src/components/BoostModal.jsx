@@ -63,7 +63,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
       <div className="card max-h-[90vh] w-full max-w-3xl overflow-y-auto">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 bg-slate-50/60 px-6 py-5 sm:px-8">
+        <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5 sm:px-8">
           <div>
             <h2 className="heading-section">رقّي إعلانك</h2>
             <p className="mt-1 text-meta line-clamp-1">
@@ -79,14 +79,14 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
         </div>
 
         <div className="p-6 sm:p-8">
-          <div className="mb-5 flex items-center justify-between rounded-2xl bg-slate-50 p-4">
+          <div className="mb-5 flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-slate-950 p-4">
             <div>
               <p className="eyebrow">رصيدك</p>
-              <p className="mt-0.5 text-base font-bold text-slate-900">
+              <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
                 {credits} رصيد
               </p>
             </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="6" width="20" height="12" rx="2" />
                 <path d="M2 10h20" />
@@ -95,7 +95,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
           </div>
 
           {error && (
-            <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-200">
+            <div className="mb-4 rounded-xl bg-red-50 dark:bg-red-950 p-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
               {error}
             </div>
           )}
@@ -110,14 +110,14 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
 
               return (
                 <div key={option.id} className="card flex flex-col p-5">
-                  <h3 className="text-base font-bold text-slate-900">{option.label}</h3>
-                  <p className="mt-1 text-xs text-slate-500">{option.tagline}</p>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{option.label}</h3>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{option.tagline}</p>
 
                   <div className="mt-4 flex items-end gap-1.5">
-                    <span className="text-3xl font-extrabold text-slate-900">{cost}</span>
-                    <span className="pb-1 text-xs text-slate-500">رصيد</span>
+                    <span className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{cost}</span>
+                    <span className="pb-1 text-xs text-slate-500 dark:text-slate-400">رصيد</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500">المدة: {days} أيام</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">المدة: {days} أيام</p>
 
                   {option.durations && (
                     <div className="segmented mt-4 grid-cols-2">

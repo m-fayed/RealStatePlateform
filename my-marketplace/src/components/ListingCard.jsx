@@ -57,7 +57,7 @@ export default function ListingCard({ listing, onClick }) {
       className="card-hover group flex h-full cursor-pointer flex-col overflow-hidden"
     >
       {/* Image */}
-      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
+      <div className="relative aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-800">
         {listing.images && listing.images.length > 0 ? (
           <img
             src={listing.images[0]}
@@ -66,7 +66,7 @@ export default function ListingCard({ listing, onClick }) {
             className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 dark:from-slate-800 to-slate-200 dark:to-slate-700 text-slate-400">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="18" height="18" rx="2" />
               <circle cx="9" cy="9" r="2" />
@@ -93,7 +93,7 @@ export default function ListingCard({ listing, onClick }) {
             {isSale ? 'للبيع' : 'للإيجار'}
           </span>
           {listing.property_type && (
-            <span className="inline-flex items-center rounded-full bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700 backdrop-blur-md">
+            <span className="inline-flex items-center rounded-full bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 backdrop-blur-md">
               {PROPERTY_LABELS[listing.property_type] || listing.property_type}
             </span>
           )}
@@ -101,7 +101,7 @@ export default function ListingCard({ listing, onClick }) {
 
         {/* Admin review ribbon */}
         {listing.broker?.is_approved === true && (
-        <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-xs font-medium text-emerald-700 backdrop-blur-md">
+        <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 backdrop-blur-md">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
           </svg>
@@ -127,11 +127,11 @@ export default function ListingCard({ listing, onClick }) {
 
       {/* Content */}
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="heading-card line-clamp-2 leading-snug group-hover:text-brand-700">
+        <h3 className="heading-card line-clamp-2 leading-snug group-hover:text-brand-700 dark:group-hover:text-brand-300">
           {listing.title}
         </h3>
 
-        <div className="mt-1.5 flex items-center gap-1 text-sm text-slate-500">
+        <div className="mt-1.5 flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
             <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
             <circle cx="12" cy="10" r="3" />
@@ -143,7 +143,7 @@ export default function ListingCard({ listing, onClick }) {
 
         {/* Specs */}
         {(listing.size_sqm || listing.rooms || listing.floor) && (
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600">
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300">
             {listing.size_sqm && (
               <span className="inline-flex items-center gap-1">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -177,15 +177,15 @@ export default function ListingCard({ listing, onClick }) {
         )}
 
         {/* Price + meta — pinned to bottom */}
-        <div className="mt-auto flex items-end justify-between border-t border-slate-100 pt-4">
+        <div className="mt-auto flex items-end justify-between border-t border-slate-100 dark:border-slate-800 pt-4">
           <div>
-            <p className="text-lg font-extrabold text-slate-900">
+            <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
               {formatCurrency(listing.price)}
             </p>
-            {!isSale && <p className="text-xs text-slate-500">/ شهرياً</p>}
+            {!isSale && <p className="text-xs text-slate-500 dark:text-slate-400">/ شهرياً</p>}
           </div>
-          <div className="text-left text-xs text-slate-500">
-            <p className="font-medium text-slate-700">{listing.broker_name}</p>
+          <div className="text-left text-xs text-slate-500 dark:text-slate-400">
+            <p className="font-medium text-slate-700 dark:text-slate-200">{listing.broker_name}</p>
             <p className="mt-0.5">{timeAgo(listing.created_at)}</p>
           </div>
         </div>

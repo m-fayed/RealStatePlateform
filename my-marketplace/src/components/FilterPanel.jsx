@@ -45,7 +45,7 @@ export default function FilterPanel({ filters, setFilters }) {
   return (
     <div className="card-padded sticky-top">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-base font-bold text-slate-900">الفلاتر</h2>
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">الفلاتر</h2>
         {activeCount > 0 && (
           <span className="badge-brand">{activeCount} نشط</span>
         )}

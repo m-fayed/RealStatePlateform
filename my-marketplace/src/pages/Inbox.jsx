@@ -76,13 +76,13 @@ export default function Inbox() {
           </div>
         ) : error ? (
           <div className="empty-state">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 text-3xl">⚠️</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">{error}</h3>
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-red-50 dark:bg-red-950 text-3xl">⚠️</div>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">{error}</h3>
           </div>
         ) : conversations.length === 0 ? (
           <div className="empty-state">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">💬</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">💬</div>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
               لا توجد محادثات بعد
             </h3>
             <p className="mt-1 text-meta">
@@ -106,7 +106,7 @@ export default function Inbox() {
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
-                        <p className="truncate font-semibold text-slate-900">
+                        <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
                           {c.counterparty?.name || 'مستخدم'}
                           {c.unread_count > 0 && <span className="badge-brand mr-2" aria-label={`${c.unread_count} رسائل غير مقروءة`}>{c.unread_count}</span>}
                         </p>
@@ -116,13 +116,13 @@ export default function Inbox() {
                       </div>
 
                       {c.listing?.title && (
-                        <p className="mt-0.5 truncate text-xs text-slate-500">
+                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
                           إعلان: {c.listing.title}
                         </p>
                       )}
 
                       {c.last_message ? (
-                        <p className="mt-1 truncate text-sm text-slate-600">
+                        <p className="mt-1 truncate text-sm text-slate-600 dark:text-slate-300">
                           {isMine && <span className="text-slate-400">أنت: </span>}
                           {c.last_message.body}
                         </p>

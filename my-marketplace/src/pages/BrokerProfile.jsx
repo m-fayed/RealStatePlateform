@@ -44,8 +44,8 @@ export default function BrokerProfile() {
   if (!broker) {
     return (
       <div className="page-container page-section text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">👤</div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">المسوق غير موجود</h2>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">👤</div>
+        <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">المسوق غير موجود</h2>
         <button onClick={() => navigate('/')} className="btn-brand mt-6">العودة للرئيسية</button>
       </div>
     );
@@ -67,7 +67,7 @@ export default function BrokerProfile() {
 
         <div className="px-6 pb-6 sm:px-8 sm:pb-8">
           <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-end sm:gap-6">
-            <div className="-mt-14 flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-3xl font-bold text-white shadow-lg ring-4 ring-white sm:-mt-16 sm:h-28 sm:w-28">
+            <div className="-mt-14 flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-3xl font-bold text-white shadow-lg ring-4 ring-white dark:ring-slate-900 sm:-mt-16 sm:h-28 sm:w-28">
               {initials}
             </div>
 
@@ -82,7 +82,7 @@ export default function BrokerProfile() {
                 </span>}
               </div>
 
-              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600">
+              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
                 {broker.phone && (
                   <span className="inline-flex items-center gap-1.5">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -111,13 +111,13 @@ export default function BrokerProfile() {
                 </span>
               </div>
 
-              <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 px-4 py-2 text-sm ring-1 ring-slate-200">
-                <span className="text-slate-500">رقم الرخصة:</span>
-                <span className="font-mono font-semibold text-slate-900">{broker.ad_license_no}</span>
+              <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-950 px-4 py-2 text-sm ring-1 ring-slate-200 dark:ring-slate-700">
+                <span className="text-slate-500 dark:text-slate-400">رقم الرخصة:</span>
+                <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{broker.ad_license_no}</span>
                 {broker.license_image_url && (user?.id === broker.id || user?.role === 'admin') && (
                   <button
                     onClick={() => downloadPrivateDocument(broker.license_image_url)}
-                    className="mr-2 text-xs font-semibold text-brand-700 hover:underline"
+                    className="mr-2 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:underline"
                   >
                     عرض الرخصة
                   </button>
@@ -149,8 +149,8 @@ export default function BrokerProfile() {
           </div>
         ) : (
           <div className="empty-state">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">📭</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">📭</div>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
               لا توجد إعلانات نشطة لهذا المسوق حالياً
             </h3>
             <p className="mt-1 text-meta">تابع الصفحة لمعرفة الجديد فور إضافته.</p>

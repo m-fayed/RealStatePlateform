@@ -75,7 +75,7 @@ export default function CreateListingForm({ listing, onCancel, onSuccess }) {
 
   return (
     <div className="card overflow-hidden">
-      <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 bg-slate-50/60 px-6 py-5 sm:px-8">
+      <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5 sm:px-8">
         <div>
           <h2 className="heading-section">{listing ? 'تعديل الإعلان' : 'إضافة إعلان جديد'}</h2>
           <p className="mt-1 text-meta">تُراجع الإعلانات الجديدة والتعديلات قبل ظهورها للجمهور. لا تتطلب التعديلات رصيداً إضافياً.</p>
@@ -90,7 +90,7 @@ export default function CreateListingForm({ listing, onCancel, onSuccess }) {
 
       <form onSubmit={handleSubmit} className="space-y-8 p-6 sm:p-8">
         {error && (
-          <div className="flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700 ring-1 ring-inset ring-red-200">
+          <div className="flex items-start gap-2 rounded-xl bg-red-50 dark:bg-red-950 p-3 text-sm text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0">
               <circle cx="12" cy="12" r="10" />
               <line x1="12" y1="8" x2="12" y2="12" />
@@ -255,7 +255,7 @@ export default function CreateListingForm({ listing, onCancel, onSuccess }) {
           <ImageDropzone urls={imageUrls} onUrlsChange={setImageUrls} />
         </FormSection>
 
-        <div className="flex flex-col gap-3 border-t border-slate-200/70 pt-6 sm:flex-row">
+        <div className="flex flex-col gap-3 border-t border-slate-200/70 dark:border-slate-700/70 pt-6 sm:flex-row">
           <button type="submit" disabled={loading} className="btn-brand btn-lg flex-1">
             {loading ? 'جاري الحفظ...' : listing ? 'حفظ التعديلات' : 'إرسال للمراجعة'}
           </button>

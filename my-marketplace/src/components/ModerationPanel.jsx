@@ -35,7 +35,7 @@ export default function ModerationPanel() {
     finally { setBusy(null); }
   };
   return <div className="space-y-8">
-    {error && <p role="alert" className="text-red-700">{error}</p>}
+    {error && <p role="alert" className="text-red-700 dark:text-red-300">{error}</p>}
     <button className="btn-secondary" onClick={() => setRevision((value) => value + 1)}>تحديث</button>
     {loading ? <p>جاري التحميل...</p> : <>
       <section><h2 className="heading-section mb-4">إدارة المسوقين</h2>

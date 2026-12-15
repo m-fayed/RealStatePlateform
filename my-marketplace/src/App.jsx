@@ -22,7 +22,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 
 function Footer() {
   return (
-    <footer className="mt-16 border-t border-slate-200 bg-white">
+    <footer className="mt-16 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
       <div className="page-container py-10">
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}
@@ -35,9 +35,9 @@ function Footer() {
                   <path d="M10 21v-6h4v6" />
                 </svg>
               </span>
-              <span className="text-lg font-extrabold text-slate-900">عقاري</span>
+              <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
             </Link>
-            <p className="mt-3 max-w-xs text-sm text-slate-500">
+            <p className="mt-3 max-w-xs text-sm text-slate-500 dark:text-slate-400">
               منصة التسويق العقاري في مصر — حسابات مسوقين تُراجَع من الإدارة قبل التفعيل.
             </p>
           </div>
@@ -46,8 +46,8 @@ function Footer() {
           <div>
             <h3 className="eyebrow">للباحثين</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/" className="text-slate-600 transition hover:text-slate-900">تصفح الإعلانات</Link></li>
-              <li><Link to="/auth" className="text-slate-600 transition hover:text-slate-900">إنشاء حساب باحث</Link></li>
+              <li><Link to="/" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">تصفح الإعلانات</Link></li>
+              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">إنشاء حساب باحث</Link></li>
             </ul>
           </div>
 
@@ -55,8 +55,8 @@ function Footer() {
           <div>
             <h3 className="eyebrow">للمسوقين</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/auth" className="text-slate-600 transition hover:text-slate-900">سجّل كمسوق</Link></li>
-              <li><Link to="/dashboard" className="text-slate-600 transition hover:text-slate-900">لوحة التحكم</Link></li>
+              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">سجّل كمسوق</Link></li>
+              <li><Link to="/dashboard" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">لوحة التحكم</Link></li>
             </ul>
           </div>
 
@@ -64,18 +64,18 @@ function Footer() {
           <div>
             <h3 className="eyebrow">عن المنصة</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/terms" className="text-slate-600 transition hover:text-slate-900">الشروط والاتفاقية</Link></li>
-              <li><Link to="/privacy" className="text-slate-600 transition hover:text-slate-900">سياسة الخصوصية</Link></li>
-              <li><Link to="/contact" className="text-slate-600 transition hover:text-slate-900">تواصل معنا</Link></li>
+              <li><Link to="/terms" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">الشروط والاتفاقية</Link></li>
+              <li><Link to="/privacy" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">سياسة الخصوصية</Link></li>
+              <li><Link to="/contact" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">تواصل معنا</Link></li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 pt-6 sm:flex-row">
-          <p className="text-xs text-slate-500">
+        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-6 sm:flex-row">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             © {new Date().getFullYear()} عقاري — جميع الحقوق محفوظة
           </p>
-          <p className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+          <p className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             صُنع بإتقان في مصر
           </p>
@@ -89,7 +89,7 @@ function AppContent() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950">
       <Navbar />
       <main className="flex-1">
         <Routes>

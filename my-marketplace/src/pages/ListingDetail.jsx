@@ -48,7 +48,7 @@ function SpecCard({ label, value }) {
   return (
     <div className="card p-4">
       <p className="eyebrow">{label}</p>
-      <p className="mt-1.5 text-lg font-extrabold text-slate-900">{value}</p>
+      <p className="mt-1.5 text-lg font-extrabold text-slate-900 dark:text-slate-100">{value}</p>
     </div>
   );
 }
@@ -92,8 +92,8 @@ export default function ListingDetail() {
   if (!listing) {
     return (
       <div className="page-container page-section text-center">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">🔎</div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900">الإعلان غير موجود</h2>
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">🔎</div>
+        <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">الإعلان غير موجود</h2>
         <p className="mt-1 text-meta">قد يكون الإعلان قد تم حذفه أو أنه غير متاح حالياً.</p>
         <button onClick={() => navigate('/')} className="btn-brand mt-6">العودة للرئيسية</button>
       </div>
@@ -107,12 +107,12 @@ export default function ListingDetail() {
   return (
     <div className="page-container py-6 sm:py-8">
       {/* Breadcrumb */}
-      <nav className="mb-5 flex items-center gap-2 text-sm text-slate-500">
-        <button onClick={() => navigate('/')} className="transition hover:text-slate-900">الرئيسية</button>
+      <nav className="mb-5 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <button onClick={() => navigate('/')} className="transition hover:text-slate-900 dark:hover:text-slate-100">الرئيسية</button>
         <span className="text-slate-300">/</span>
-        <span className="text-slate-700">{listing.city}</span>
+        <span className="text-slate-700 dark:text-slate-200">{listing.city}</span>
         <span className="text-slate-300">/</span>
-        <span className="line-clamp-1 text-slate-900">{listing.title}</span>
+        <span className="line-clamp-1 text-slate-900 dark:text-slate-100">{listing.title}</span>
       </nav>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -120,8 +120,8 @@ export default function ListingDetail() {
         <div className="space-y-8 lg:col-span-2">
           {/* Gallery */}
           <div>
-            <div className="overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200/70">
-              <div className="relative aspect-[16/10] bg-slate-200">
+            <div className="overflow-hidden rounded-2xl bg-slate-100 dark:bg-slate-800 ring-1 ring-slate-200/70 dark:ring-slate-700/70">
+              <div className="relative aspect-[16/10] bg-slate-200 dark:bg-slate-700">
                 {hasImages ? (
                   <img
                     src={listing.images[currentImageIndex]}
@@ -144,7 +144,7 @@ export default function ListingDetail() {
                   }`}>
                     {isSale ? 'للبيع' : 'للإيجار'}
                   </span>
-                  <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-semibold text-slate-700 backdrop-blur-md">
+                  <span className="rounded-full bg-white/90 dark:bg-slate-900/90 px-3 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 backdrop-blur-md">
                     {PROPERTY_LABELS[listing.property_type] || listing.property_type}
                   </span>
                 </div>
@@ -153,7 +153,7 @@ export default function ListingDetail() {
                   <>
                     <button
                       onClick={() => setCurrentImageIndex((i) => (i - 1 + listing.images.length) % listing.images.length)}
-                      className="absolute left-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md backdrop-blur transition hover:bg-white"
+                      className="absolute left-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 shadow-md backdrop-blur transition hover:bg-white dark:hover:bg-slate-900"
                       aria-label="السابق"
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -162,7 +162,7 @@ export default function ListingDetail() {
                     </button>
                     <button
                       onClick={() => setCurrentImageIndex((i) => (i + 1) % listing.images.length)}
-                      className="absolute right-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 text-slate-700 shadow-md backdrop-blur transition hover:bg-white"
+                      className="absolute right-3 top-1/2 inline-flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/95 dark:bg-slate-900/95 text-slate-700 dark:text-slate-200 shadow-md backdrop-blur transition hover:bg-white dark:hover:bg-slate-900"
                       aria-label="التالي"
                     >
                       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -184,7 +184,7 @@ export default function ListingDetail() {
                     key={idx}
                     onClick={() => setCurrentImageIndex(idx)}
                     className={`shrink-0 overflow-hidden rounded-xl ring-2 transition ${
-                      currentImageIndex === idx ? 'ring-brand-600' : 'ring-transparent hover:ring-slate-200'
+                      currentImageIndex === idx ? 'ring-brand-600' : 'ring-transparent hover:ring-slate-200 dark:hover:ring-slate-700'
                     }`}
                   >
                     <img src={img} alt={`صورة ${idx + 1}`} className="h-20 w-24 object-cover" />
@@ -197,7 +197,7 @@ export default function ListingDetail() {
           {/* Title + meta */}
           <div>
             <h1 className="heading-page">{listing.title}</h1>
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500">
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -229,7 +229,7 @@ export default function ListingDetail() {
           {/* Description */}
           <section className="card-padded">
             <h2 className="heading-section">الوصف</h2>
-            <p className="mt-3 whitespace-pre-wrap leading-relaxed text-slate-700">
+            <p className="mt-3 whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-200">
               {listing.description || 'لا يوجد وصف متاح لهذا الإعلان.'}
             </p>
           </section>
@@ -238,20 +238,20 @@ export default function ListingDetail() {
           <section className="card-padded">
             <h2 className="heading-section">الموقع</h2>
             <div className="mt-4 flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
                   <circle cx="12" cy="10" r="3" />
                 </svg>
               </span>
               <div>
-                <p className="font-semibold text-slate-900">{listing.area}</p>
+                <p className="font-semibold text-slate-900 dark:text-slate-100">{listing.area}</p>
                 <p className="text-meta">{listing.city}</p>
               </div>
             </div>
             <figure className="mt-4">
               <iframe
-                className="block h-80 w-full max-w-full rounded-xl border border-slate-200"
+                className="block h-80 w-full max-w-full rounded-xl border border-slate-200 dark:border-slate-700"
                 src={`https://www.google.com/maps?q=${mapQuery}&output=embed&hl=ar`}
                 title="خريطة الموقع التقريبي للعقار"
                 loading="lazy"
@@ -263,7 +263,7 @@ export default function ListingDetail() {
                   href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-brand-700 underline underline-offset-2"
+                  className="font-medium text-brand-700 dark:text-brand-300 underline underline-offset-2"
                 >
                   فتح في خرائط جوجل
                 </a>
@@ -291,8 +291,8 @@ export default function ListingDetail() {
                     {(listing.broker_name || '؟')[0]}
                   </div>
                   <div>
-                    <p className="font-semibold text-slate-900">{listing.broker_name}</p>
-                    {listing.broker?.is_approved === true && <p className="inline-flex items-center gap-1 text-xs text-emerald-700">
+                    <p className="font-semibold text-slate-900 dark:text-slate-100">{listing.broker_name}</p>
+                    {listing.broker?.is_approved === true && <p className="inline-flex items-center gap-1 text-xs text-emerald-700 dark:text-emerald-300">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                         <polyline points="20 6 9 17 4 12" />
                       </svg>
@@ -319,15 +319,15 @@ export default function ListingDetail() {
 
             {listing.moderation_status === 'approved' && <div className="card p-5">
               <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
                     <polyline points="9 12 11 14 15 10" />
                   </svg>
                 </span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-slate-900">إعلان مراجَع من الإدارة</p>
-                  <p className="mt-1 truncate text-xs text-slate-500">
+                  <p className="font-semibold text-slate-900 dark:text-slate-100">إعلان مراجَع من الإدارة</p>
+                  <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400">
                     رقم الرخصة: <span className="font-mono">{listing.ad_license_no}</span>
                   </p>
                 </div>

@@ -10,12 +10,12 @@ function StatCard({ icon, label, value, accent }) {
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-slate-500">{label}</p>
+        <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
         <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${accent}`}>
           {icon}
         </span>
       </div>
-      <p className="mt-3 text-3xl font-extrabold text-slate-900">{value}</p>
+      <p className="mt-3 text-3xl font-extrabold text-slate-900 dark:text-slate-100">{value}</p>
     </div>
   );
 }
@@ -95,13 +95,13 @@ export default function BrokerDashboard() {
 
   return (
     <div className="page-container page-section">
-      {error && <p role="alert" className="mb-4 text-red-700">{error}</p>}
+      {error && <p role="alert" className="mb-4 text-red-700 dark:text-red-300">{error}</p>}
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="heading-page">لوحة التحكم</h1>
           <p className="mt-1.5 text-meta">
-            مرحباً، <span className="font-semibold text-slate-700">{user.name}</span> — أدِر إعلاناتك من مكان واحد.
+            مرحباً، <span className="font-semibold text-slate-700 dark:text-slate-200">{user.name}</span> — أدِر إعلاناتك من مكان واحد.
           </p>
         </div>
         {!showCreateForm && (
@@ -116,9 +116,9 @@ export default function BrokerDashboard() {
       </div>
 
       {/* Listing credits */}
-      <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+      <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="2" y="6" width="20" height="12" rx="2" />
               <path d="M2 10h20" />
@@ -126,7 +126,7 @@ export default function BrokerDashboard() {
           </span>
           <div>
             <p className="eyebrow">رصيد الإعلانات</p>
-            <p className="mt-0.5 text-base font-bold text-slate-900">
+            <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
               {credits} {credits === 1 ? 'إعلان متاح' : 'إعلانات متاحة'}
             </p>
           </div>
@@ -144,7 +144,7 @@ export default function BrokerDashboard() {
         <StatCard
           label="إجمالي الإعلانات"
           value={listings.length}
-          accent="bg-brand-50 text-brand-700"
+          accent="bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <rect x="3" y="3" width="7" height="7" rx="1" />
@@ -157,7 +157,7 @@ export default function BrokerDashboard() {
         <StatCard
           label="إجمالي المشاهدات"
           value={totalViews.toLocaleString('ar-EG')}
-          accent="bg-emerald-50 text-emerald-700"
+          accent="bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
@@ -168,7 +168,7 @@ export default function BrokerDashboard() {
         <StatCard
           label="الإعلانات النشطة"
           value={activeCount}
-          accent="bg-amber-50 text-amber-700"
+          accent="bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
@@ -209,11 +209,11 @@ export default function BrokerDashboard() {
                   listing={listing}
                   onClick={() => listing.moderation_status === 'approved' ? navigate(`/listings/${listing.id}`) : setEditingListing(listing)}
                 />
-                <div className="flex flex-wrap items-center gap-2 rounded-b-xl bg-white p-3">
+                <div className="flex flex-wrap items-center gap-2 rounded-b-xl bg-white dark:bg-slate-900 p-3">
                   <span className="text-xs">{({ pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض', hidden: 'مخفي' })[listing.moderation_status]}</span>
-                  {listing.moderation_reason && <p className="w-full text-xs text-red-700">{listing.moderation_reason}</p>}
+                  {listing.moderation_reason && <p className="w-full text-xs text-red-700 dark:text-red-300">{listing.moderation_reason}</p>}
                   <button className="btn-secondary btn-sm" onClick={() => { setShowCreateForm(false); setEditingListing(listing); }}>تعديل</button>
-                  <select aria-label="حالة الإعلان" value={listing.status} disabled={busy === listing.id} onChange={(event) => changeStatus(listing, event.target.value)} className="rounded border p-2 text-sm">
+                  <select aria-label="حالة الإعلان" value={listing.status} disabled={busy === listing.id} onChange={(event) => changeStatus(listing, event.target.value)} className="rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                     <option value="active">متاح</option>
                     {listing.offer_type === 'sale' ? <option value="sold">تم البيع</option> : <option value="rented">تم التأجير</option>}
                   </select>
@@ -241,8 +241,8 @@ export default function BrokerDashboard() {
           </div>
         ) : (
           <div className="empty-state">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">📋</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">📋</div>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
               لم تُضف أي إعلانات بعد
             </h3>
             <p className="mt-1 text-meta">

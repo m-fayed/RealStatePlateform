@@ -14,7 +14,7 @@ const METHOD_LABELS = {
 function StatTile({ label, value, color }) {
   return (
     <div className="card p-5">
-      <p className="text-sm font-medium text-slate-500">{label}</p>
+      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
       <p className={`mt-2 text-3xl font-extrabold ${color}`}>{value}</p>
     </div>
   );
@@ -25,7 +25,7 @@ function TxStatusBadge({ status }) {
   if (status === 'pending') return <span className="badge-warning">قيد المراجعة</span>;
   if (status === 'rejected')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200">
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
         مرفوض
       </span>
     );
@@ -152,10 +152,10 @@ export default function AdminPanel() {
 
   return (
     <div className="page-container page-section">
-      {loadError && <p role="alert" className="text-red-700">{loadError}</p>}
+      {loadError && <p role="alert" className="text-red-700 dark:text-red-300">{loadError}</p>}
       {/* Header */}
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-red-700">
+        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 dark:bg-red-950 text-red-700 dark:text-red-300">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
           </svg>
@@ -235,7 +235,7 @@ export default function AdminPanel() {
                               {(registration.name || '؟')[0]}
                             </div>
                             <div>
-                              <h3 className="text-lg font-bold text-slate-900">{registration.name}</h3>
+                              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{registration.name}</h3>
                               <p className="text-meta">
                                 {registration.phone}
                                 {registration.email && ` • ${registration.email}`}
@@ -246,18 +246,18 @@ export default function AdminPanel() {
                         </div>
 
                         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">رقم رخصة الإعلان</p>
-                            <p className="mt-1 font-mono text-sm font-semibold text-slate-900">
+                            <p className="mt-1 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
                               {registration.ad_license_no || '—'}
                             </p>
                           </div>
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">صورة الرخصة</p>
                             {registration.license_image_url ? (
                               <button
                                 onClick={() => downloadPrivateDocument(registration.license_image_url)}
-                                className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+                                className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline"
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                   <path d="M15 3h6v6" />
@@ -309,8 +309,8 @@ export default function AdminPanel() {
                 </div>
               ) : (
                 <div className="empty-state">
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-3xl">✅</div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-3xl">✅</div>
+                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
                     لا توجد طلبات معلّقة
                   </h3>
                   <p className="mt-1 text-meta">راجعت كل الطلبات الحالية. عمل ممتاز!</p>
@@ -359,7 +359,7 @@ export default function AdminPanel() {
                       <div className={`border-r-4 ${borderColor} p-6`}>
                         <div className="flex items-start justify-between gap-4">
                           <div>
-                            <h3 className="text-lg font-bold text-slate-900">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                               {tx.broker_name || 'مسوق'}
                             </h3>
                             <p className="text-meta" dir="ltr" style={{ textAlign: 'right' }}>
@@ -370,31 +370,31 @@ export default function AdminPanel() {
                         </div>
 
                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">المبلغ</p>
-                            <p className="mt-1 text-sm font-bold text-slate-900">{tx.amount} ج.م</p>
+                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{tx.amount} ج.م</p>
                           </div>
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">الرصيد</p>
-                            <p className="mt-1 text-sm font-bold text-slate-900">+{tx.credits}</p>
+                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">+{tx.credits}</p>
                           </div>
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">الطريقة</p>
-                            <p className="mt-1 text-sm font-semibold text-slate-900">
+                            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
                               {METHOD_LABELS[tx.method] || tx.method}
                             </p>
                           </div>
-                          <div className="rounded-xl bg-slate-50 p-3">
+                          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
                             <p className="eyebrow">التاريخ</p>
-                            <p className="mt-1 text-sm font-semibold text-slate-900">{formatDate(tx.created_at)}</p>
+                            <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(tx.created_at)}</p>
                           </div>
                         </div>
 
                         {(tx.sender_number || tx.receipt_url) && (
                           <div className="mt-3 flex flex-wrap items-center gap-4">
                             {tx.sender_number && (
-                              <p className="text-sm text-slate-600">
-                                محوَّل من: <span className="font-mono font-semibold text-slate-900" dir="ltr">{tx.sender_number}</span>
+                              <p className="text-sm text-slate-600 dark:text-slate-300">
+                                محوَّل من: <span className="font-mono font-semibold text-slate-900 dark:text-slate-100" dir="ltr">{tx.sender_number}</span>
                               </p>
                             )}
                             {tx.receipt_url && (
@@ -403,7 +403,7 @@ export default function AdminPanel() {
                                 onClick={(event) => { event.preventDefault(); downloadPrivateDocument(tx.receipt_url); }}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline"
+                                className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline"
                               >
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                                   <path d="M15 3h6v6" />
@@ -417,7 +417,7 @@ export default function AdminPanel() {
                         )}
 
                         {tx.status === 'rejected' && tx.rejection_reason && (
-                          <p className="mt-3 text-sm text-red-600">سبب الرفض: {tx.rejection_reason}</p>
+                          <p className="mt-3 text-sm text-red-600 dark:text-red-300">سبب الرفض: {tx.rejection_reason}</p>
                         )}
 
                         {isPending && (
@@ -467,8 +467,8 @@ export default function AdminPanel() {
               </div>
             ) : (
               <div className="empty-state">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-3xl">💳</div>
-                <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-3xl">💳</div>
+                <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
                   {txFilter === 'pending' ? 'لا توجد طلبات شحن معلّقة' : 'لا توجد طلبات شحن'}
                 </h3>
                 <p className="mt-1 text-meta">ستظهر هنا طلبات شحن الرصيد من المسوقين.</p>
@@ -486,11 +486,11 @@ export default function AdminPanel() {
               </div>
             ) : statistics ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatTile label="المسوقون النشطون" value={statistics.active_brokers ?? 0} color="text-brand-700" />
-                <StatTile label="الباحثون" value={statistics.seekers ?? 0} color="text-emerald-600" />
-                <StatTile label="إجمالي الإعلانات" value={statistics.total_listings ?? 0} color="text-amber-600" />
-                <StatTile label="طلبات تسجيل معلّقة" value={statistics.pending_registrations ?? 0} color="text-red-600" />
-                <StatTile label="طلبات شحن معلّقة" value={statistics.pending_transactions ?? 0} color="text-amber-600" />
+                <StatTile label="المسوقون النشطون" value={statistics.active_brokers ?? 0} color="text-brand-700 dark:text-brand-300" />
+                <StatTile label="الباحثون" value={statistics.seekers ?? 0} color="text-emerald-600 dark:text-emerald-300" />
+                <StatTile label="إجمالي الإعلانات" value={statistics.total_listings ?? 0} color="text-amber-600 dark:text-amber-300" />
+                <StatTile label="طلبات تسجيل معلّقة" value={statistics.pending_registrations ?? 0} color="text-red-600 dark:text-red-300" />
+                <StatTile label="طلبات شحن معلّقة" value={statistics.pending_transactions ?? 0} color="text-amber-600 dark:text-amber-300" />
               </div>
             ) : null}
           </div>

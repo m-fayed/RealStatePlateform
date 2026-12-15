@@ -126,7 +126,7 @@ export default function Home() {
             {/* Search bar */}
             <form
               onSubmit={handleSearchSubmit}
-              className="mt-8 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-white/20 sm:flex-row sm:items-center"
+              className="mt-8 flex flex-col gap-2 rounded-2xl bg-white dark:bg-slate-900 p-2 shadow-2xl ring-1 ring-white/20 sm:flex-row sm:items-center"
             >
               <div className="flex flex-1 items-center gap-2 rounded-xl px-3 sm:py-1">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400">
@@ -138,14 +138,14 @@ export default function Home() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="ابحث عن عقار، حي، أو وصف..."
-                  className="w-full bg-transparent py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  className="w-full bg-transparent py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
-              <div className="hidden h-8 w-px bg-slate-200 sm:block" />
+              <div className="hidden h-8 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
               <select
                 value={filters.city}
                 onChange={(e) => setFilters((p) => ({ ...p, city: e.target.value }))}
-                className="rounded-xl bg-transparent px-3 py-2.5 text-sm text-slate-700 focus:outline-none"
+                className="rounded-xl bg-transparent px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none"
               >
                 <option value="">كل المدن</option>
                 {CITIES.map((c) => (
@@ -167,7 +167,7 @@ export default function Home() {
                     onClick={() => setQuickType(t.value)}
                     className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${
                       active
-                        ? 'bg-white text-slate-900 shadow'
+                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow'
                         : 'bg-white/10 text-white ring-1 ring-inset ring-white/20 hover:bg-white/20'
                     }`}
                   >
@@ -182,16 +182,16 @@ export default function Home() {
       </section>
 
       {/* Trust strip */}
-      <section className="border-b border-slate-200 bg-white">
+      <section className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
         <div className="page-container grid grid-cols-2 gap-4 py-6 sm:grid-cols-4">
           {TRUST_ITEMS.map((s) => (
             <div key={s.label} className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-lg">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-lg">
                 {s.icon}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-900">{s.value}</p>
-                <p className="truncate text-xs text-slate-500">{s.label}</p>
+                <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{s.value}</p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">{s.label}</p>
               </div>
             </div>
           ))}
@@ -237,10 +237,10 @@ export default function Home() {
               </div>
             ) : (
               <div className="empty-state">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-3xl">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">
                   🏠
                 </div>
-                <h3 className="mt-4 text-lg font-semibold text-slate-900">
+                <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
                   لا توجد إعلانات تطابق بحثك
                 </h3>
                 <p className="mt-1 text-meta">

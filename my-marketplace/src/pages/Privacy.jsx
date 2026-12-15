@@ -5,7 +5,7 @@ export default function Privacy() {
         <h1 className="heading-page">سياسة الخصوصية</h1>
         <p className="mt-4 text-meta">تشرح هذه السياسة البيانات التي تستخدمها منصة عقاري وأسباب استخدامها.</p>
 
-        <div className="mt-8 space-y-6 text-sm leading-8 text-slate-700">
+        <div className="mt-8 space-y-6 text-sm leading-8 text-slate-700 dark:text-slate-200">
           <section>
             <h2 className="heading-section">البيانات التي نجمعها</h2>
             <p className="mt-2">قد نجمع الاسم ورقم الهاتف والبريد الإلكتروني وكلمة المرور المشفرة، وبيانات الحساب والإعلانات والمحادثات. ويقدم المسوق صورة الرخصة ورقمها عند التسجيل، وقد يرفع المستخدم إيصال التحويل عند طلب شحن الرصيد.</p>

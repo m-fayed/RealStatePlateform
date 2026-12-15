@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --font-sans: "Cairo", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
@@ -13,6 +15,7 @@
   --color-brand-700: #1d4ed8;
   --color-brand-800: #1e40af;
   --color-brand-900: #1e3a8a;
+  --color-brand-950: #172554;
 
   --color-accent-500: #10b981;
   --color-accent-600: #059669;
@@ -46,6 +49,19 @@
     background-color: #f8fafc;
     min-height: 100vh;
     font-feature-settings: "ss01", "cv01";
+    @variant dark {
+      color: var(--color-slate-100);
+      background-color: var(--color-slate-950);
+    }
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  /* Native menus need an opaque surface, including transparent selects. */
+  option {
+    @apply dark:bg-slate-800 dark:text-slate-100;
   }
 
   #root {
@@ -99,31 +115,31 @@
 
   /* ============== Typography scale ============== */
   .heading-hero {
-    @apply text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900 sm:text-5xl lg:text-6xl;
+    @apply text-4xl font-extrabold leading-[1.1] tracking-tight text-slate-900 dark:text-slate-100 sm:text-5xl lg:text-6xl;
   }
 
   .heading-page {
-    @apply text-[1.625rem] font-extrabold leading-tight text-slate-900 sm:text-3xl;
+    @apply text-[1.625rem] font-extrabold leading-tight text-slate-900 dark:text-slate-100 sm:text-3xl;
   }
 
   .heading-section {
-    @apply text-xl font-bold text-slate-900 sm:text-2xl;
+    @apply text-xl font-bold text-slate-900 dark:text-slate-100 sm:text-2xl;
   }
 
   .heading-card {
-    @apply text-base font-semibold text-slate-900;
+    @apply text-base font-semibold text-slate-900 dark:text-slate-100;
   }
 
   .text-lead {
-    @apply text-base text-slate-600 sm:text-lg;
+    @apply text-base text-slate-600 dark:text-slate-300 sm:text-lg;
   }
 
   .text-meta {
-    @apply text-sm text-slate-500;
+    @apply text-sm text-slate-500 dark:text-slate-400;
   }
 
   .eyebrow {
-    @apply text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500;
+    @apply text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400;
   }
 
   /* ============== Buttons ============== */
@@ -138,7 +154,7 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-slate-900 text-white shadow-sm hover:bg-slate-800;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-slate-900 text-white shadow-sm hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-slate-200;
   }
 
   .btn-brand {
@@ -146,11 +162,11 @@
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-white text-slate-800 shadow-sm ring-1 ring-slate-200 hover:bg-slate-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 shadow-sm ring-1 ring-slate-200 dark:ring-slate-700 hover:bg-slate-50 dark:hover:bg-slate-950;
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-transparent text-slate-700 hover:bg-slate-100;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 bg-transparent text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800;
   }
 
   .btn-danger {
@@ -163,72 +179,72 @@
 
   /* ============== Forms ============== */
   .input-base {
-    @apply block w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 shadow-sm/0 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400;
+    @apply block w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 shadow-sm/0 placeholder:text-slate-400 transition focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100 dark:focus:ring-brand-900 disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-950 disabled:text-slate-400;
   }
 
   .label-base {
-    @apply mb-1.5 block text-sm font-medium text-slate-700;
+    @apply mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200;
   }
 
   .form-hint {
-    @apply mt-1.5 text-xs text-slate-500;
+    @apply mt-1.5 text-xs text-slate-500 dark:text-slate-400;
   }
 
   /* ============== Surfaces ============== */
   .card {
-    @apply rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70;
+    @apply rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200/70 dark:ring-slate-700/70;
   }
 
   .card-hover {
-    @apply rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-200;
+    @apply rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200/70 dark:ring-slate-700/70 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-slate-200 dark:hover:ring-slate-700;
   }
 
   .card-padded {
-    @apply rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70 p-5 sm:p-6;
+    @apply rounded-2xl bg-white dark:bg-slate-900 shadow-sm ring-1 ring-slate-200/70 dark:ring-slate-700/70 p-5 sm:p-6;
   }
 
   .divider {
-    @apply h-px w-full bg-slate-200/70;
+    @apply h-px w-full bg-slate-200/70 dark:bg-slate-700/70;
   }
 
   /* ============== Badges ============== */
   .badge-brand {
-    @apply inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700 ring-1 ring-inset ring-brand-200;
+    @apply inline-flex items-center gap-1 rounded-full bg-brand-50 dark:bg-brand-950 px-2.5 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-300 ring-1 ring-inset ring-brand-200 dark:ring-brand-800;
   }
 
   .badge-success {
-    @apply inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200;
+    @apply inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 ring-1 ring-inset ring-emerald-200 dark:ring-emerald-800;
   }
 
   .badge-warning {
-    @apply inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700 ring-1 ring-inset ring-amber-200;
+    @apply inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300 ring-1 ring-inset ring-amber-200 dark:ring-amber-800;
   }
 
   .badge-slate {
-    @apply inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 ring-1 ring-inset ring-slate-200;
+    @apply inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200 ring-1 ring-inset ring-slate-200 dark:ring-slate-700;
   }
 
   /* ============== Loading ============== */
   .skeleton {
-    @apply animate-pulse rounded-md bg-slate-200/70;
+    @apply animate-pulse rounded-md bg-slate-200/70 dark:bg-slate-700/70;
   }
 
   /* ============== Segmented control ============== */
   .segmented {
-    @apply grid gap-1 rounded-xl bg-slate-100 p-1;
+    @apply grid gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1;
   }
 
   .segmented-item {
-    @apply rounded-lg py-2 text-xs font-semibold text-slate-600 transition hover:text-slate-900;
+    @apply rounded-lg py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100;
   }
 
   .segmented-item-active {
-    @apply bg-white text-slate-900 shadow-sm;
+    @apply bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm;
   }
 
   /* ============== Empty state ============== */
   .empty-state {
-    @apply rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center;
+    @apply rounded-2xl border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-16 text-center;
   }
 }
 

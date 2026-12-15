@@ -5,7 +5,7 @@ export default function Terms() {
         <h1 className="heading-page">الشروط والاتفاقية</h1>
         <p className="mt-4 text-meta">توضح هذه الشروط طريقة استخدام منصة عقاري والخدمات المتاحة عليها.</p>
 
-        <div className="mt-8 space-y-6 text-sm leading-8 text-slate-700">
+        <div className="mt-8 space-y-6 text-sm leading-8 text-slate-700 dark:text-slate-200">
           <section>
             <h2 className="heading-section">الحسابات ومراجعة المسوقين</h2>
             <p className="mt-2">يمكن للباحث إنشاء حساب للتواصل بشأن العقارات. يرسل المسوق بياناته ورقم رخصته وصورة منها، وتراجع الإدارة الطلب قبل تفعيل الحساب. هذه مراجعة إدارية للمستندات المقدمة وليست تحققاً من جهة حكومية.</p>
