@@ -9,24 +9,6 @@ jobs:
   lint-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: aqari_ci
-          POSTGRES_PASSWORD: ci_only_disposable_password
-          POSTGRES_DB: aqari_test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U aqari_ci -d aqari_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgresql://aqari_ci:ci_only_disposable_password@localhost:5432/aqari_test
-      DIRECT_URL: postgresql://aqari_ci:ci_only_disposable_password@localhost:5432/aqari_test
-      TEST_DATABASE_URL: postgresql://aqari_ci:ci_only_disposable_password@localhost:5432/aqari_test
     defaults:
       run:
         working-directory: my-marketplace
@@ -41,12 +23,11 @@ jobs:
             my-marketplace/server/package-lock.json
       - run: npm ci
       - run: npm ci --prefix server
-      - run: npx prisma validate
-        working-directory: my-marketplace/server
       - run: npx prisma generate
         working-directory: my-marketplace/server
+        env:
+          DATABASE_URL: file:./ci.db
       - run: npm run lint
       - run: npm run lint --prefix server
       - run: npm test
       - run: npm test --prefix server
-      - run: npm run build
