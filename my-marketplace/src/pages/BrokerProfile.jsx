@@ -1,3 +1,5 @@
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { brokersService } from '../services';
@@ -6,6 +8,7 @@ import { useAuth } from '../hooks/useAuth';
 import ListingCard from '../components/ListingCard';
 
 function ProfileSkeleton() {
+
   return (
     <div className="page-container page-section">
       <div className="skeleton h-56 rounded-2xl" />
@@ -19,6 +22,7 @@ function ProfileSkeleton() {
 }
 
 export default function BrokerProfile() {
+  const { t: translate } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -45,13 +49,13 @@ export default function BrokerProfile() {
     return (
       <div className="page-container page-section text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">👤</div>
-        <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">المسوق غير موجود</h2>
-        <button onClick={() => navigate('/')} className="btn-brand mt-6">العودة للرئيسية</button>
+        <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">{translate('brokerNotFound')}</h2>
+        <button onClick={() => navigate('/')} className="btn-brand mt-6">{translate('backToHome')}</button>
       </div>
     );
   }
 
-  const initials = (broker.name || '؟')
+  const initials = (broker.name || translate('unknownInitial'))
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -77,9 +81,7 @@ export default function BrokerProfile() {
                 {broker.is_approved === true && <span className="badge-success">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  مراجَع من الإدارة
-                </span>}
+                  </svg> {translate('reviewedByOurTeam')} </span>}
               </div>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-600 dark:text-slate-300">
@@ -107,20 +109,17 @@ export default function BrokerProfile() {
                     <line x1="8" y1="2" x2="8" y2="6" />
                     <line x1="3" y1="10" x2="21" y2="10" />
                   </svg>
-                  {broker.active_listings_count || 0} إعلان نشط
-                </span>
+                  {formatNumber(broker.active_listings_count || 0)} {translate('activeListings305')} </span>
               </div>
 
               <div className="mt-4 inline-flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-950 px-4 py-2 text-sm ring-1 ring-slate-200 dark:ring-slate-700">
-                <span className="text-slate-500 dark:text-slate-400">رقم الرخصة:</span>
+                <span className="text-slate-500 dark:text-slate-400">{translate('licenseNumber')}</span>
                 <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{broker.ad_license_no}</span>
                 {broker.license_image_url && (user?.id === broker.id || user?.role === 'admin') && (
                   <button
                     onClick={() => downloadPrivateDocument(broker.license_image_url)}
-                    className="mr-2 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:underline"
-                  >
-                    عرض الرخصة
-                  </button>
+                    className="ms-2 text-xs font-semibold text-brand-700 dark:text-brand-300 hover:underline"
+                  > {translate('viewLicense')} </button>
                 )}
               </div>
             </div>
@@ -131,10 +130,9 @@ export default function BrokerProfile() {
       {/* Listings */}
       <section className="mt-10">
         <header className="mb-5 flex items-end justify-between gap-4">
-          <h2 className="heading-section">الإعلانات النشطة</h2>
+          <h2 className="heading-section">{translate('activeListings')}</h2>
           <span className="text-meta">
-            {broker.listings?.length || 0} إعلان
-          </span>
+            {formatNumber(broker.listings?.length || 0)} {translate('listing')} </span>
         </header>
 
         {broker.listings && broker.listings.length > 0 ? (
@@ -150,10 +148,8 @@ export default function BrokerProfile() {
         ) : (
           <div className="empty-state">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">📭</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-              لا توجد إعلانات نشطة لهذا المسوق حالياً
-            </h3>
-            <p className="mt-1 text-meta">تابع الصفحة لمعرفة الجديد فور إضافته.</p>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100"> {translate('thisBrokerHasNoActiveListingsRight')} </h3>
+            <p className="mt-1 text-meta">{translate('checkBackForNewListings')}</p>
           </div>
         )}
       </section>

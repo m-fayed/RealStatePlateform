@@ -1,5 +1,7 @@
+import { useLanguage } from '../hooks/useLanguage';
 export default function ThemeToggle({ theme, onToggle, className = '' }) {
-  const label = theme === 'dark' ? 'الوضع النهاري' : 'الوضع الليلي';
+  const { t: translate } = useLanguage();
+  const label = theme === 'dark' ? translate('lightMode') : translate('darkMode');
 
   return (
     <button

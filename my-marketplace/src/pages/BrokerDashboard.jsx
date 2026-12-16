@@ -1,3 +1,6 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -7,6 +10,7 @@ import CreateListingForm from '../components/CreateListingForm';
 import BoostModal from '../components/BoostModal';
 
 function StatCard({ icon, label, value, accent }) {
+
   return (
     <div className="card p-5">
       <div className="flex items-center justify-between">
@@ -15,12 +19,13 @@ function StatCard({ icon, label, value, accent }) {
           {icon}
         </span>
       </div>
-      <p className="mt-3 text-3xl font-extrabold text-slate-900 dark:text-slate-100">{value}</p>
+      <p className="mt-3 text-3xl font-extrabold text-slate-900 dark:text-slate-100">{formatNumber(value)}</p>
     </div>
   );
 }
 
 export default function BrokerDashboard() {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { user, refreshUser } = useAuth();
   const [listings, setListings] = useState([]);
@@ -28,7 +33,7 @@ export default function BrokerDashboard() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [boostingListing, setBoostingListing] = useState(null);
   const [editingListing, setEditingListing] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFeedbackState();
   const [busy, setBusy] = useState(null);
 
   const credits = user?.listingCredits ?? 0;
@@ -48,28 +53,28 @@ export default function BrokerDashboard() {
         setListings(response.data.listings);
       }
     } catch (error) {
-      setError(error.response?.data?.message || 'تعذّر تحميل الإعلانات');
+      setError(error.response?.data?.message || translate('couldNotLoadListings'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [translate, setError]);
 
   useEffect(() => {
     let cancelled = false;
     listingsService.getMine().then((response) => {
       if (!cancelled) setListings(response.data.listings);
-    }).catch(() => { if (!cancelled) setError('تعذّر تحميل الإعلانات'); })
+    }).catch(() => { if (!cancelled) setError(translate('couldNotLoadListings')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [translate, setError]);
 
   const handleDelete = async (id) => {
-    if (!window.confirm('هل أنت متأكد من رغبتك في حذف هذا الإعلان؟')) return;
+    if (!window.confirm(translate('areYouSureYouWantToDelete'))) return;
     try {
       await listingsService.delete(id);
       setListings(listings.filter((l) => l.id !== id));
     } catch {
-      alert('فشل حذف الإعلان');
+      alert(translate('couldNotDeleteListing'));
     }
   };
 
@@ -86,7 +91,7 @@ export default function BrokerDashboard() {
     try {
       await listingsService.setStatus(listing.id, status);
       await fetchMyListings();
-    } catch (error) { setError(error.response?.data?.message || 'تعذّر تغيير الحالة'); }
+    } catch (error) { setError(error.response?.data?.message || translate('couldNotChangeStatus')); }
     finally { setBusy(null); }
   };
 
@@ -99,19 +104,15 @@ export default function BrokerDashboard() {
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="heading-page">لوحة التحكم</h1>
-          <p className="mt-1.5 text-meta">
-            مرحباً، <span className="font-semibold text-slate-700 dark:text-slate-200">{user.name}</span> — أدِر إعلاناتك من مكان واحد.
-          </p>
+          <h1 className="heading-page">{translate('dashboard')}</h1>
+          <p className="mt-1.5 text-meta"> {translate('hello')} <span className="font-semibold text-slate-700 dark:text-slate-200">{user.name}</span> {translate('manageYourListingsInOnePlace')} </p>
         </div>
         {!showCreateForm && (
           <button onClick={() => { setEditingListing(null); setShowCreateForm(true); }} className="btn-brand w-full sm:w-auto">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
               <line x1="12" y1="5" x2="12" y2="19" />
               <line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            إضافة إعلان جديد
-          </button>
+            </svg> {translate('addANewListing')} </button>
         )}
       </div>
 
@@ -125,24 +126,22 @@ export default function BrokerDashboard() {
             </svg>
           </span>
           <div>
-            <p className="eyebrow">رصيد الإعلانات</p>
+            <p className="eyebrow">{translate('listingCredits')}</p>
             <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
-              {credits} {credits === 1 ? 'إعلان متاح' : 'إعلانات متاحة'}
+              {formatNumber(credits)} {credits === 1 ? translate('listingAvailable') : translate('listingsAvailable')}
             </p>
           </div>
         </div>
         <button
           onClick={() => navigate('/credits')}
           className="btn-brand btn-sm"
-        >
-          شراء رصيد
-        </button>
+        > {translate('buyCredits')} </button>
       </div>
 
       {/* Stats */}
       <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
-          label="إجمالي الإعلانات"
+          label={translate('totalListings')}
           value={listings.length}
           accent="bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300"
           icon={
@@ -155,8 +154,8 @@ export default function BrokerDashboard() {
           }
         />
         <StatCard
-          label="إجمالي المشاهدات"
-          value={totalViews.toLocaleString('ar-EG')}
+          label={translate('totalViews')}
+          value={totalViews}
           accent="bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300"
           icon={
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -166,7 +165,7 @@ export default function BrokerDashboard() {
           }
         />
         <StatCard
-          label="الإعلانات النشطة"
+          label={translate('activeListings')}
           value={activeCount}
           accent="bg-amber-50 dark:bg-amber-950 text-amber-700 dark:text-amber-300"
           icon={
@@ -191,8 +190,8 @@ export default function BrokerDashboard() {
       {/* Listings */}
       <section className="mt-10">
         <header className="mb-5 flex items-end justify-between gap-4">
-          <h2 className="heading-section">إعلاناتي</h2>
-          {listings.length > 0 && <span className="text-meta">{listings.length} إعلان</span>}
+          <h2 className="heading-section">{translate('myListings')}</h2>
+          {listings.length > 0 && <span className="text-meta">{formatNumber(listings.length)} {translate('listing')}</span>}
         </header>
 
         {loading ? (
@@ -210,12 +209,12 @@ export default function BrokerDashboard() {
                   onClick={() => listing.moderation_status === 'approved' ? navigate(`/listings/${listing.id}`) : setEditingListing(listing)}
                 />
                 <div className="flex flex-wrap items-center gap-2 rounded-b-xl bg-white dark:bg-slate-900 p-3">
-                  <span className="text-xs">{({ pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض', hidden: 'مخفي' })[listing.moderation_status]}</span>
+                  <span className="text-xs">{({ pending: translate('underReview'), approved: translate('approved'), rejected: translate('rejected'), hidden: translate('hidden') })[listing.moderation_status]}</span>
                   {listing.moderation_reason && <p className="w-full text-xs text-red-700 dark:text-red-300">{listing.moderation_reason}</p>}
-                  <button className="btn-secondary btn-sm" onClick={() => { setShowCreateForm(false); setEditingListing(listing); }}>تعديل</button>
-                  <select aria-label="حالة الإعلان" value={listing.status} disabled={busy === listing.id} onChange={(event) => changeStatus(listing, event.target.value)} className="rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                    <option value="active">متاح</option>
-                    {listing.offer_type === 'sale' ? <option value="sold">تم البيع</option> : <option value="rented">تم التأجير</option>}
+                  <button className="btn-secondary btn-sm" onClick={() => { setShowCreateForm(false); setEditingListing(listing); }}>{translate('edit')}</button>
+                  <select aria-label={translate('listingStatus')} value={listing.status} disabled={busy === listing.id} onChange={(event) => changeStatus(listing, event.target.value)} className="rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                    <option value="active">{translate('available')}</option>
+                    {listing.offer_type === 'sale' ? <option value="sold">{translate('sold')}</option> : <option value="rented">{translate('rented')}</option>}
                   </select>
                   <button
                     onClick={(e) => {
@@ -223,18 +222,14 @@ export default function BrokerDashboard() {
                       setBoostingListing(listing);
                     }}
                     className="rounded-lg bg-amber-500/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur hover:bg-amber-600"
-                  >
-                    رقّي
-                  </button>
+                  > {translate('boost')} </button>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDelete(listing.id);
                     }}
                     className="rounded-lg bg-red-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur hover:bg-red-700"
-                  >
-                    حذف
-                  </button>
+                  > {translate('delete')} </button>
                 </div>
               </div>
             ))}
@@ -242,15 +237,9 @@ export default function BrokerDashboard() {
         ) : (
           <div className="empty-state">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">📋</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-              لم تُضف أي إعلانات بعد
-            </h3>
-            <p className="mt-1 text-meta">
-              ابدأ بإضافة أول إعلان عقاري ليصل إلى آلاف الباحثين.
-            </p>
-            <button onClick={() => { setEditingListing(null); setShowCreateForm(true); }} className="btn-brand mt-6">
-              إضافة إعلان الآن
-            </button>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100"> {translate('youHaventAddedAnyListingsYet')} </h3>
+            <p className="mt-1 text-meta"> {translate('addYourFirstPropertyListingToReach')} </p>
+            <button onClick={() => { setEditingListing(null); setShowCreateForm(true); }} className="btn-brand mt-6"> {translate('addAListingNow')} </button>
           </div>
         )}
       </section>

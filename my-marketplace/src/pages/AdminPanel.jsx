@@ -1,38 +1,42 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect } from 'react';
 import { adminService } from '../services';
 import { downloadPrivateDocument } from '../services/documents';
 import { formatDate } from '../utils/formatters';
 import ModerationPanel from '../components/ModerationPanel';
 
-const METHOD_LABELS = {
-  vodafone_cash: 'فودافون كاش',
-  instapay: 'إنستاباي',
-  card: 'بطاقة بنكية (تجريبي)',
-  fawry: 'فوري (تجريبي)',
-};
+const METHOD_LABELS = (translate) => ({
+  vodafone_cash: translate('vodafoneCash'),
+  instapay: translate('instapay'),
+  card: translate('bankCardDemo'),
+  fawry: translate('fawryDemo'),
+});
 
 function StatTile({ label, value, color }) {
+
   return (
     <div className="card p-5">
       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{label}</p>
-      <p className={`mt-2 text-3xl font-extrabold ${color}`}>{value}</p>
+      <p className={`mt-2 text-3xl font-extrabold ${color}`}>{formatNumber(value)}</p>
     </div>
   );
 }
 
 function TxStatusBadge({ status }) {
-  if (status === 'completed') return <span className="badge-success">مكتمل</span>;
-  if (status === 'pending') return <span className="badge-warning">قيد المراجعة</span>;
+  const { t: translate } = useLanguage();
+  if (status === 'completed') return <span className="badge-success">{translate('completed')}</span>;
+  if (status === 'pending') return <span className="badge-warning">{translate('underReview')}</span>;
   if (status === 'rejected')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
-        مرفوض
-      </span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800"> {translate('rejected')} </span>
     );
   return <span className="badge-slate">{status}</span>;
 }
 
 export default function AdminPanel() {
+  const { t: translate } = useLanguage();
   const [tab, setTab] = useState('pending');
   const [pendingRegistrations, setPendingRegistrations] = useState([]);
   const [pendingListings, setPendingListings] = useState(0);
@@ -47,7 +51,7 @@ export default function AdminPanel() {
   const [txRejectReason, setTxRejectReason] = useState({});
   const [txBusy, setTxBusy] = useState(null);
 
-  const [loadError, setLoadError] = useState('');
+  const [loadError, setLoadError] = useFeedbackState();
   useEffect(() => {
     let cancelled = false;
     let request = 0;
@@ -72,10 +76,10 @@ export default function AdminPanel() {
     let cancelled = false;
     adminService.getTransactions().then((response) => {
       if (!cancelled) setTransactions(response.data.transactions);
-    }).catch(() => { if (!cancelled) setLoadError('تعذّر تحميل طلبات الشحن'); })
+    }).catch(() => { if (!cancelled) setLoadError(translate('couldNotLoadCreditRequests')); })
       .finally(() => { if (!cancelled) setLoadingTx(false); });
     return () => { cancelled = true; };
-  }, [tab]);
+  }, [tab, translate, setLoadError]);
   useEffect(() => {
     if (!['pending', 'statistics'].includes(tab)) return;
     let cancelled = false;
@@ -84,22 +88,22 @@ export default function AdminPanel() {
       if (cancelled) return;
       if (tab === 'pending') setPendingRegistrations(response.data.registrations);
       else setStatistics(response.data);
-    }).catch(() => { if (!cancelled) setLoadError('تعذّر تحميل بيانات الإدارة'); })
+    }).catch(() => { if (!cancelled) setLoadError(translate('couldNotLoadAdminData')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [tab]);
+  }, [tab, translate, setLoadError]);
 
   const handleApprove = async (id) => {
     try {
       await adminService.approveRegistration(id);
       setPendingRegistrations(pendingRegistrations.filter((r) => r.id !== id));
     } catch {
-      alert('فشلت الموافقة على التسجيل');
+      alert(translate('couldNotApproveRegistration'));
     }
   };
 
   const handleReject = async (id) => {
-    const reason = rejectReason[id] || 'لم يتم تحديد سبب';
+    const reason = rejectReason[id] || translate('noReasonProvided');
     try {
       await adminService.rejectRegistration(id, reason);
       setPendingRegistrations(pendingRegistrations.filter((r) => r.id !== id));
@@ -109,7 +113,7 @@ export default function AdminPanel() {
         return next;
       });
     } catch {
-      alert('فشل رفض التسجيل');
+      alert(translate('couldNotRejectRegistration'));
     }
   };
 
@@ -121,7 +125,7 @@ export default function AdminPanel() {
         setTransactions((list) => list.map((t) => (t.id === id ? res.data.transaction : t)));
       }
     } catch (error) {
-      alert(error.response?.data?.message || 'فشلت الموافقة على الطلب');
+      alert(error.response?.data?.message || translate('couldNotApproveRequest'));
     } finally {
       setTxBusy(null);
     }
@@ -141,7 +145,7 @@ export default function AdminPanel() {
         });
       }
     } catch (error) {
-      alert(error.response?.data?.message || 'فشل رفض الطلب');
+      alert(error.response?.data?.message || translate('couldNotRejectRequest'));
     } finally {
       setTxBusy(null);
     }
@@ -161,16 +165,14 @@ export default function AdminPanel() {
           </svg>
         </span>
         <div>
-          <h1 className="heading-page">لوحة الإدارة</h1>
-          <p className="text-meta">إشراف ومراجعة على نشاط المنصة.</p>
+          <h1 className="heading-page">{translate('adminPanel')}</h1>
+          <p className="text-meta">{translate('reviewAndManageMarketplaceActivity')}</p>
         </div>
       </div>
 
       {/* Tabs */}
-      <button onClick={() => setTab('moderation')} className={`btn-secondary mt-6 ${tab === 'moderation' ? 'ring-2 ring-brand-600' : ''}`}>
-        المسوقون ومراجعة الإعلانات
-        {pendingListings > 0 && tab !== 'moderation' && (
-          <span className="mr-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+      <button onClick={() => setTab('moderation')} className={`btn-secondary mt-6 ${tab === 'moderation' ? 'ring-2 ring-brand-600' : ''}`}> {translate('brokersAndListingReviews')} {pendingListings > 0 && tab !== 'moderation' && (
+          <span className="ms-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
             {pendingListings}
           </span>
         )}
@@ -179,31 +181,25 @@ export default function AdminPanel() {
         <button
           onClick={() => setTab('pending')}
           className={`segmented-item !px-4 ${tab === 'pending' ? 'segmented-item-active' : ''}`}
-        >
-          طلبات التسجيل
-          {pendingRegistrations.length > 0 && tab !== 'pending' && (
-            <span className="mr-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
-              {pendingRegistrations.length}
+        > {translate('registrationRequests')} {pendingRegistrations.length > 0 && tab !== 'pending' && (
+            <span className="ms-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+              {formatNumber(pendingRegistrations.length)}
             </span>
           )}
         </button>
         <button
           onClick={() => setTab('transactions')}
           className={`segmented-item !px-4 ${tab === 'transactions' ? 'segmented-item-active' : ''}`}
-        >
-          طلبات الشحن
-          {pendingTxCount > 0 && tab !== 'transactions' && (
-            <span className="mr-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
-              {pendingTxCount}
+        > {translate('creditRequests')} {pendingTxCount > 0 && tab !== 'transactions' && (
+            <span className="ms-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white">
+              {formatNumber(pendingTxCount)}
             </span>
           )}
         </button>
         <button
           onClick={() => setTab('statistics')}
           className={`segmented-item !px-4 ${tab === 'statistics' ? 'segmented-item-active' : ''}`}
-        >
-          الإحصائيات
-        </button>
+        > {translate('statistics')} </button>
       </div>
 
       {/* Content */}
@@ -218,9 +214,9 @@ export default function AdminPanel() {
           ) : (
             <div>
               <header className="mb-5 flex items-end justify-between gap-4">
-                <h2 className="heading-section">طلبات التسجيل المعلقة</h2>
+                <h2 className="heading-section">{translate('pendingRegistrationRequests')}</h2>
                 <span className="text-meta">
-                  {pendingRegistrations.length} {pendingRegistrations.length === 1 ? 'طلب' : 'طلبات'}
+                  {formatNumber(pendingRegistrations.length)} {pendingRegistrations.length === 1 ? translate('request') : translate('requests')}
                 </span>
               </header>
 
@@ -228,11 +224,11 @@ export default function AdminPanel() {
                 <div className="space-y-4">
                   {pendingRegistrations.map((registration) => (
                     <div key={registration.id} className="card overflow-hidden">
-                      <div className="border-r-4 border-amber-500 p-6">
+                      <div className="border-s-4 border-amber-500 p-6">
                         <div className="flex items-start justify-between gap-4">
                           <div className="flex items-start gap-4">
                             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-base font-bold text-white">
-                              {(registration.name || '؟')[0]}
+                              {(registration.name || translate('unknownInitial'))[0]}
                             </div>
                             <div>
                               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{registration.name}</h3>
@@ -242,18 +238,18 @@ export default function AdminPanel() {
                               </p>
                             </div>
                           </div>
-                          <span className="badge-warning">معلّق</span>
+                          <span className="badge-warning">{translate('pending')}</span>
                         </div>
 
                         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">رقم رخصة الإعلان</p>
+                            <p className="eyebrow">{translate('listingLicenseNumber')}</p>
                             <p className="mt-1 font-mono text-sm font-semibold text-slate-900 dark:text-slate-100">
                               {registration.ad_license_no || '—'}
                             </p>
                           </div>
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">صورة الرخصة</p>
+                            <p className="eyebrow">{translate('licenseImage')}</p>
                             {registration.license_image_url ? (
                               <button
                                 onClick={() => downloadPrivateDocument(registration.license_image_url)}
@@ -263,19 +259,17 @@ export default function AdminPanel() {
                                   <path d="M15 3h6v6" />
                                   <path d="M10 14 21 3" />
                                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                </svg>
-                                فتح الصورة
-                              </button>
+                                </svg> {translate('openImage')} </button>
                             ) : (
-                              <p className="mt-1 text-sm text-slate-400">غير متوفرة</p>
+                              <p className="mt-1 text-sm text-slate-400">{translate('notAvailable')}</p>
                             )}
                           </div>
                         </div>
 
                         <div className="mt-5">
-                          <label className="label-base">سبب الرفض <span className="font-normal text-slate-400">(اختياري)</span></label>
+                          <label className="label-base">{translate('rejectionReason')} <span className="font-normal text-slate-400">{translate('optional')}</span></label>
                           <textarea
-                            placeholder="اشرح سبب الرفض ليُرسَل للمسوق..."
+                            placeholder={translate('explainTheReasonToSendToThe')}
                             value={rejectReason[registration.id] || ''}
                             onChange={(e) =>
                               setRejectReason((prev) => ({
@@ -292,16 +286,12 @@ export default function AdminPanel() {
                           <button onClick={() => handleApprove(registration.id)} className="btn-success flex-1">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                            موافقة
-                          </button>
+                            </svg> {translate('approve')} </button>
                           <button onClick={() => handleReject(registration.id)} className="btn-danger flex-1">
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                               <line x1="18" y1="6" x2="6" y2="18" />
                               <line x1="6" y1="6" x2="18" y2="18" />
-                            </svg>
-                            رفض
-                          </button>
+                            </svg> {translate('reject')} </button>
                         </div>
                       </div>
                     </div>
@@ -310,10 +300,8 @@ export default function AdminPanel() {
               ) : (
                 <div className="empty-state">
                   <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-3xl">✅</div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-                    لا توجد طلبات معلّقة
-                  </h3>
-                  <p className="mt-1 text-meta">راجعت كل الطلبات الحالية. عمل ممتاز!</p>
+                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100"> {translate('noPendingRequests')} </h3>
+                  <p className="mt-1 text-meta">{translate('youHaveReviewedAllCurrentRequestsGreat')}</p>
                 </div>
               )}
             </div>
@@ -321,20 +309,17 @@ export default function AdminPanel() {
         ) : tab === 'transactions' ? (
           <div>
             <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
-              <h2 className="heading-section">طلبات شحن الرصيد</h2>
+              <h2 className="heading-section">{translate('creditPurchaseRequests')}</h2>
               <div className="segmented grid-flow-col">
                 <button
                   onClick={() => setTxFilter('pending')}
                   className={`segmented-item !px-4 ${txFilter === 'pending' ? 'segmented-item-active' : ''}`}
-                >
-                  قيد المراجعة{pendingTxCount > 0 ? ` (${pendingTxCount})` : ''}
+                > {translate('underReview')}{pendingTxCount > 0 ? ` (${formatNumber(pendingTxCount)})` : ''}
                 </button>
                 <button
                   onClick={() => setTxFilter('all')}
                   className={`segmented-item !px-4 ${txFilter === 'all' ? 'segmented-item-active' : ''}`}
-                >
-                  الكل
-                </button>
+                > {translate('all')} </button>
               </div>
             </header>
 
@@ -356,14 +341,14 @@ export default function AdminPanel() {
                       : 'border-red-400';
                   return (
                     <div key={tx.id} className="card overflow-hidden">
-                      <div className={`border-r-4 ${borderColor} p-6`}>
+                      <div className={`border-s-4 ${borderColor} p-6`}>
                         <div className="flex items-start justify-between gap-4">
                           <div>
                             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                              {tx.broker_name || 'مسوق'}
+                              {tx.broker_name || translate('broker')}
                             </h3>
-                            <p className="text-meta" dir="ltr" style={{ textAlign: 'right' }}>
-                              {tx.broker_phone || ''}
+                            <p className="text-meta">
+                              <bdi dir="ltr">{tx.broker_phone || ''}</bdi>
                             </p>
                           </div>
                           <TxStatusBadge status={tx.status} />
@@ -371,21 +356,21 @@ export default function AdminPanel() {
 
                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">المبلغ</p>
-                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{tx.amount} ج.م</p>
+                            <p className="eyebrow">{translate('amount')}</p>
+                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">{formatNumber(tx.amount)} {translate('egp224')}</p>
                           </div>
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">الرصيد</p>
-                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">+{tx.credits}</p>
+                            <p className="eyebrow">{translate('credits225')}</p>
+                            <p className="mt-1 text-sm font-bold text-slate-900 dark:text-slate-100">+{formatNumber(tx.credits)}</p>
                           </div>
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">الطريقة</p>
+                            <p className="eyebrow">{translate('method')}</p>
                             <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                              {METHOD_LABELS[tx.method] || tx.method}
+                              {METHOD_LABELS(translate)[tx.method] || tx.method}
                             </p>
                           </div>
                           <div className="rounded-xl bg-slate-50 dark:bg-slate-950 p-3">
-                            <p className="eyebrow">التاريخ</p>
+                            <p className="eyebrow">{translate('date')}</p>
                             <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{formatDate(tx.created_at)}</p>
                           </div>
                         </div>
@@ -393,8 +378,7 @@ export default function AdminPanel() {
                         {(tx.sender_number || tx.receipt_url) && (
                           <div className="mt-3 flex flex-wrap items-center gap-4">
                             {tx.sender_number && (
-                              <p className="text-sm text-slate-600 dark:text-slate-300">
-                                محوَّل من: <span className="font-mono font-semibold text-slate-900 dark:text-slate-100" dir="ltr">{tx.sender_number}</span>
+                              <p className="text-sm text-slate-600 dark:text-slate-300"> {translate('transferredFrom')} <span className="font-mono font-semibold text-slate-900 dark:text-slate-100" dir="ltr">{tx.sender_number}</span>
                               </p>
                             )}
                             {tx.receipt_url && (
@@ -409,23 +393,21 @@ export default function AdminPanel() {
                                   <path d="M15 3h6v6" />
                                   <path d="M10 14 21 3" />
                                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-                                </svg>
-                                عرض الإيصال
-                              </a>
+                                </svg> {translate('viewReceipt')} </a>
                             )}
                           </div>
                         )}
 
                         {tx.status === 'rejected' && tx.rejection_reason && (
-                          <p className="mt-3 text-sm text-red-600 dark:text-red-300">سبب الرفض: {tx.rejection_reason}</p>
+                          <p className="mt-3 text-sm text-red-600 dark:text-red-300">{translate('rejectionReason230')} {tx.rejection_reason}</p>
                         )}
 
                         {isPending && (
                           <>
                             <div className="mt-5">
-                              <label className="label-base">سبب الرفض <span className="font-normal text-slate-400">(اختياري)</span></label>
+                              <label className="label-base">{translate('rejectionReason')} <span className="font-normal text-slate-400">{translate('optional')}</span></label>
                               <textarea
-                                placeholder="سبب رفض الطلب (يظهر للمسوق)..."
+                                placeholder={translate('reasonForRejectingTheRequestShownTo')}
                                 value={txRejectReason[tx.id] || ''}
                                 onChange={(e) =>
                                   setTxRejectReason((prev) => ({ ...prev, [tx.id]: e.target.value }))
@@ -444,7 +426,7 @@ export default function AdminPanel() {
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                   <polyline points="20 6 9 17 4 12" />
                                 </svg>
-                                {txBusy === tx.id ? 'جارٍ...' : `موافقة وإضافة ${tx.credits} رصيد`}
+                                {txBusy === tx.id ? translate('working232') : translate('approveAndAddCountCredits', { p0: tx.credits })}
                               </button>
                               <button
                                 onClick={() => handleRejectTx(tx.id)}
@@ -454,9 +436,7 @@ export default function AdminPanel() {
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                                   <line x1="18" y1="6" x2="6" y2="18" />
                                   <line x1="6" y1="6" x2="18" y2="18" />
-                                </svg>
-                                رفض
-                              </button>
+                                </svg> {translate('reject')} </button>
                             </div>
                           </>
                         )}
@@ -469,15 +449,15 @@ export default function AdminPanel() {
               <div className="empty-state">
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950 text-3xl">💳</div>
                 <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {txFilter === 'pending' ? 'لا توجد طلبات شحن معلّقة' : 'لا توجد طلبات شحن'}
+                  {txFilter === 'pending' ? translate('noPendingCreditRequests') : translate('noCreditRequests')}
                 </h3>
-                <p className="mt-1 text-meta">ستظهر هنا طلبات شحن الرصيد من المسوقين.</p>
+                <p className="mt-1 text-meta">{translate('creditPurchaseRequestsFromBrokersWillAppear')}</p>
               </div>
             )}
           </div>
         ) : (
           <div>
-            <h2 className="heading-section mb-5">إحصائيات المنصة</h2>
+            <h2 className="heading-section mb-5">{translate('marketplaceStatistics')}</h2>
             {loading ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {Array.from({ length: 4 }).map((_, i) => (
@@ -486,11 +466,11 @@ export default function AdminPanel() {
               </div>
             ) : statistics ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatTile label="المسوقون النشطون" value={statistics.active_brokers ?? 0} color="text-brand-700 dark:text-brand-300" />
-                <StatTile label="الباحثون" value={statistics.seekers ?? 0} color="text-emerald-600 dark:text-emerald-300" />
-                <StatTile label="إجمالي الإعلانات" value={statistics.total_listings ?? 0} color="text-amber-600 dark:text-amber-300" />
-                <StatTile label="طلبات تسجيل معلّقة" value={statistics.pending_registrations ?? 0} color="text-red-600 dark:text-red-300" />
-                <StatTile label="طلبات شحن معلّقة" value={statistics.pending_transactions ?? 0} color="text-amber-600 dark:text-amber-300" />
+                <StatTile label={translate('activeBrokers')} value={statistics.active_brokers ?? 0} color="text-brand-700 dark:text-brand-300" />
+                <StatTile label={translate('propertySeekers')} value={statistics.seekers ?? 0} color="text-emerald-600 dark:text-emerald-300" />
+                <StatTile label={translate('totalListings')} value={statistics.total_listings ?? 0} color="text-amber-600 dark:text-amber-300" />
+                <StatTile label={translate('pendingRegistrations')} value={statistics.pending_registrations ?? 0} color="text-red-600 dark:text-red-300" />
+                <StatTile label={translate('pendingCreditPurchases')} value={statistics.pending_transactions ?? 0} color="text-amber-600 dark:text-amber-300" />
               </div>
             ) : null}
           </div>

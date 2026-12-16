@@ -1,23 +1,27 @@
+import { cityLabel } from '../i18n/language';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formatCurrency, timeAgo } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
 import { chatService } from '../services';
 
-const PROPERTY_LABELS = {
-  apartment: 'شقة',
-  villa: 'فيلا',
-  duplex: 'دوبلكس',
-  shop: 'محل',
-  office: 'مكتب',
-  warehouse: 'مخزن',
-  penthouse: 'بنتهاوس',
-  studio: 'استوديو',
-  clinic: 'عيادة',
-  land: 'أرض'
-};
+const PROPERTY_LABELS = (translate) => ({
+  apartment: translate('apartment'),
+  villa: translate('villa'),
+  duplex: translate('duplex'),
+  shop: translate('shop'),
+  office: translate('office'),
+  warehouse: translate('warehouse'),
+  penthouse: translate('penthouse'),
+  studio: translate('studio'),
+  clinic: translate('clinic'),
+  land: translate('land')
+});
 
 export default function ListingCard({ listing, onClick }) {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const [chatLoading, setChatLoading] = useState(false);
@@ -45,7 +49,7 @@ export default function ListingCard({ listing, onClick }) {
         navigate(`/chat/${response.data.conversation.id}`);
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'تعذّر فتح المحادثة');
+      alert(err.response?.data?.message || translate('couldNotOpenConversation'));
     } finally {
       setChatLoading(false);
     }
@@ -76,37 +80,33 @@ export default function ListingCard({ listing, onClick }) {
         )}
 
         {/* Top badges */}
-        <div className="absolute right-3 top-3 flex flex-wrap gap-1.5">
+        <div className="absolute start-3 top-3 flex flex-wrap gap-1.5">
           {showFeaturedBadge && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/95 px-2.5 py-1 text-xs font-bold text-white shadow-sm backdrop-blur-md">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
                 <path d="M12 2l2.39 6.95H22l-5.99 4.36L18.4 21 12 16.65 5.6 21l2.39-7.69L2 8.95h7.61z" />
-              </svg>
-              مميز
-            </span>
+              </svg> {translate('featured')} </span>
           )}
           <span
             className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold backdrop-blur-md ${
               isSale ? 'bg-brand-600/90 text-white' : 'bg-emerald-600/90 text-white'
             }`}
           >
-            {isSale ? 'للبيع' : 'للإيجار'}
+            {isSale ? translate('forSale') : translate('forRent')}
           </span>
           {listing.property_type && (
             <span className="inline-flex items-center rounded-full bg-white/90 dark:bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 backdrop-blur-md">
-              {PROPERTY_LABELS[listing.property_type] || listing.property_type}
+              {PROPERTY_LABELS(translate)[listing.property_type] || listing.property_type}
             </span>
           )}
         </div>
 
         {/* Admin review ribbon */}
         {listing.broker?.is_approved === true && (
-        <div className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 backdrop-blur-md">
+        <div className="absolute bottom-3 end-3 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 backdrop-blur-md">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
-          </svg>
-          مراجَع من الإدارة
-        </div>
+          </svg> {translate('reviewedByOurTeam')} </div>
         )}
 
         {/* Chat button — hidden for the listing owner */}
@@ -114,13 +114,13 @@ export default function ListingCard({ listing, onClick }) {
           <button
             onClick={handleChat}
             disabled={chatLoading}
-            className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-brand-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-70"
-            aria-label="بدء محادثة مع المسوق"
+            className="absolute bottom-3 start-3 inline-flex items-center gap-1.5 rounded-full bg-brand-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-70"
+            aria-label={translate('startAConversationWithTheBroker')}
           >
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
             </svg>
-            {chatLoading ? 'جاري...' : 'محادثة'}
+            {chatLoading ? translate('working') : translate('chat')}
           </button>
         )}
       </div>
@@ -137,7 +137,7 @@ export default function ListingCard({ listing, onClick }) {
             <circle cx="12" cy="10" r="3" />
           </svg>
           <span className="truncate">
-            {listing.area ? `${listing.area} • ` : ''}{listing.city}
+            {listing.area ? `${listing.area} • ` : ''}{cityLabel(listing.city)}
           </span>
         </div>
 
@@ -150,8 +150,7 @@ export default function ListingCard({ listing, onClick }) {
                   <rect x="3" y="3" width="18" height="18" rx="2" />
                   <path d="M9 3v18M3 9h18" />
                 </svg>
-                {listing.size_sqm} م²
-              </span>
+                {formatNumber(listing.size_sqm)} {translate('m')} </span>
             )}
             {listing.rooms && (
               <span className="inline-flex items-center gap-1">
@@ -159,8 +158,7 @@ export default function ListingCard({ listing, onClick }) {
                   <path d="M3 21V8l9-5 9 5v13" />
                   <path d="M9 21v-6h6v6" />
                 </svg>
-                {listing.rooms} غرف
-              </span>
+                {formatNumber(listing.rooms)} {translate('rooms')} </span>
             )}
             {listing.floor && (
               <span className="inline-flex items-center gap-1">
@@ -169,8 +167,7 @@ export default function ListingCard({ listing, onClick }) {
                   <line x1="4" y1="15" x2="20" y2="15" />
                   <line x1="10" y1="3" x2="8" y2="21" />
                   <line x1="16" y1="3" x2="14" y2="21" />
-                </svg>
-                الدور {listing.floor}
+                </svg> {translate('floor')} {formatNumber(listing.floor)}
               </span>
             )}
           </div>
@@ -182,9 +179,9 @@ export default function ListingCard({ listing, onClick }) {
             <p className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
               {formatCurrency(listing.price)}
             </p>
-            {!isSale && <p className="text-xs text-slate-500 dark:text-slate-400">/ شهرياً</p>}
+            {!isSale && <p className="text-xs text-slate-500 dark:text-slate-400">{translate('month')}</p>}
           </div>
-          <div className="text-left text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-end text-xs text-slate-500 dark:text-slate-400">
             <p className="font-medium text-slate-700 dark:text-slate-200">{listing.broker_name}</p>
             <p className="mt-0.5">{timeAgo(listing.created_at)}</p>
           </div>

@@ -1,3 +1,6 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -8,27 +11,28 @@ import { formatDate } from '../utils/formatters';
 
 // Display mirror of server CREDIT_PACKAGES. The server is the source of truth
 // and re-validates the price/credits, so these are presentation-only.
-const PACKAGES = [
-  { id: 'small', label: 'الحزمة الصغيرة', credits: 5, price: 50, tagline: 'ابدأ بخطوات صغيرة' },
-  { id: 'medium', label: 'الحزمة المتوسطة', credits: 10, price: 90, tagline: 'الأكثر شيوعاً', recommended: true },
-  { id: 'large', label: 'الحزمة الكبيرة', credits: 20, price: 150, tagline: 'أفضل قيمة للمسوقين النشطين' },
-];
+const PACKAGES = (translate) => ([
+  { id: 'small', label: translate('smallPackage'), credits: 5, price: 50, tagline: translate('startSmall') },
+  { id: 'medium', label: translate('mediumPackage'), credits: 10, price: 90, tagline: translate('mostPopular'), recommended: true },
+  { id: 'large', label: translate('largePackage'), credits: 20, price: 150, tagline: translate('bestValueForActiveBrokers') },
+]);
 
-const PAYMENT_METHODS = [
-  { id: 'vodafone_cash', label: 'فودافون كاش', desc: 'تحويل يدوي — يُراجَع من الإدارة', instant: false },
-  { id: 'instapay', label: 'إنستاباي', desc: 'تحويل يدوي — يُراجَع من الإدارة', instant: false },
-  { id: 'card', label: 'بطاقة بنكية', desc: 'بيئة اختبار — إضافة فورية', instant: true },
-  { id: 'fawry', label: 'فوري', desc: 'بيئة اختبار — إضافة فورية', instant: true },
-];
+const PAYMENT_METHODS = (translate) => ([
+  { id: 'vodafone_cash', label: translate('vodafoneCash'), desc: translate('manualTransferReviewedByOurTeam'), instant: false },
+  { id: 'instapay', label: translate('instapay'), desc: translate('manualTransferReviewedByOurTeam'), instant: false },
+  { id: 'card', label: translate('bankCard'), desc: translate('sandboxInstantCredits'), instant: true },
+  { id: 'fawry', label: translate('fawry'), desc: translate('sandboxInstantCredits'), instant: true },
+]);
 
-const METHOD_LABELS = {
-  vodafone_cash: 'فودافون كاش',
-  instapay: 'إنستاباي',
-  card: 'بطاقة بنكية (تجريبي)',
-  fawry: 'فوري (تجريبي)',
-};
+const METHOD_LABELS = (translate) => ({
+  vodafone_cash: translate('vodafoneCash'),
+  instapay: translate('instapay'),
+  card: translate('bankCardDemo'),
+  fawry: translate('fawryDemo'),
+});
 
 function CheckIcon() {
+
   return (
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
       <polyline points="20 6 9 17 4 12" />
@@ -37,13 +41,12 @@ function CheckIcon() {
 }
 
 function StatusBadge({ status }) {
-  if (status === 'completed') return <span className="badge-success">مكتمل</span>;
-  if (status === 'pending') return <span className="badge-warning">قيد المراجعة</span>;
+  const { t: translate } = useLanguage();
+  if (status === 'completed') return <span className="badge-success">{translate('completed')}</span>;
+  if (status === 'pending') return <span className="badge-warning">{translate('underReview')}</span>;
   if (status === 'rejected')
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800">
-        مرفوض
-      </span>
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-950 px-2.5 py-0.5 text-xs font-medium text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-200 dark:ring-red-800"> {translate('rejected')} </span>
     );
   return <span className="badge-slate">{status}</span>;
 }
@@ -52,16 +55,17 @@ function StatusBadge({ status }) {
 // Checkout modal — pick a payment method for the chosen package.
 // ---------------------------------------------------------------------------
 function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose, onCompleted, onPending }) {
+  const { t: translate } = useLanguage();
   const [method, setMethod] = useState(availableMethods[0] || '');
   const [senderNumber, setSenderNumber] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useFeedbackState();
   const [copied, setCopied] = useState(false);
 
   const isManual = ['vodafone_cash', 'instapay'].includes(method);
   const transferTarget = method === 'vodafone_cash' ? wallet : instapayAccount;
-  const methodName = METHOD_LABELS[method] || '';
+  const methodName = METHOD_LABELS(translate)[method] || '';
 
   const copyTarget = async () => {
     try {
@@ -76,11 +80,11 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
   const submit = async () => {
     setError('');
     if (!method) {
-      setError('لا تتوفر طريقة دفع حالياً.');
+      setError(translate('noPaymentMethodIsCurrentlyAvailable'));
       return;
     }
     if (isManual && senderNumber.trim().length < 6) {
-      setError('يرجى إدخال معرّف الحساب الذي حوّلت منه.');
+      setError(translate('pleaseEnterTheAccountIdentifierYouTransferred'));
       return;
     }
 
@@ -98,7 +102,7 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
         else onPending(res.data);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'تعذّر إتمام العملية، حاول مرة أخرى.');
+      setError(err.response?.data?.message || translate('couldNotCompleteThePurchasePleaseTry'));
     } finally {
       setSubmitting(false);
     }
@@ -110,12 +114,11 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
         {/* Header */}
         <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5">
           <div>
-            <h2 className="heading-section">إتمام الشراء</h2>
+            <h2 className="heading-section">{translate('completePurchase')}</h2>
             <p className="mt-1 text-meta">
-              {pkg.label} — <span className="font-semibold text-slate-900 dark:text-slate-100">{pkg.price} ج.م</span> مقابل {pkg.credits} رصيد
-            </p>
+              {PACKAGES(translate).find((item) => item.id === pkg.id)?.label} — <span className="font-semibold text-slate-900 dark:text-slate-100">{formatNumber(pkg.price)} {translate('egp224')}</span> {translate('for')} {formatNumber(pkg.credits)} {translate('credits')} </p>
           </div>
-          <button onClick={onClose} className="btn-ghost btn-sm" aria-label="إغلاق">
+          <button onClick={onClose} className="btn-ghost btn-sm" aria-label={translate('close')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -125,16 +128,16 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
 
         <div className="p-6">
           {/* Method picker */}
-          <p className="label-base">اختر طريقة الدفع</p>
+          <p className="label-base">{translate('selectPaymentMethod')}</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {PAYMENT_METHODS.filter((m) => availableMethods.includes(m.id)).map((m) => {
+            {PAYMENT_METHODS(translate).filter((m) => availableMethods.includes(m.id)).map((m) => {
               const active = method === m.id;
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setMethod(m.id)}
-                  className={`rounded-xl border p-3 text-right transition ${
+                  className={`rounded-xl border p-3 text-start transition ${
                     active
                       ? 'border-brand-500 bg-brand-50 dark:bg-brand-950 ring-1 ring-brand-200 dark:ring-brand-800'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-600'
@@ -157,61 +160,50 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
           {isManual ? (
             <div className="mt-5 space-y-4">
               <div className="rounded-xl border border-brand-200 dark:border-brand-800 bg-brand-50/60 dark:bg-brand-950/60 p-4">
-                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">
-                  يرجى تحويل مبلغ <span className="font-bold text-slate-900 dark:text-slate-100">{pkg.price} ج.م</span> عبر {methodName} إلى الحساب:
-                </p>
+                <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200"> {translate('pleaseTransfer')} <span className="font-bold text-slate-900 dark:text-slate-100">{formatNumber(pkg.price)} {translate('egp224')}</span> {translate('via')} {methodName} {translate('toThisAccount')} </p>
                 <div className="mt-2 flex items-center justify-between gap-3 rounded-lg bg-white dark:bg-slate-900 p-3 ring-1 ring-brand-200 dark:ring-brand-800">
                   <span className="font-mono text-lg font-extrabold tracking-wider text-brand-800 dark:text-brand-300" dir="ltr">
                     {transferTarget}
                   </span>
                   <button type="button" onClick={copyTarget} className="btn-ghost btn-sm !px-3">
-                    {copied ? 'تم النسخ ✓' : 'نسخ'}
+                    {copied ? translate('copied') : translate('copy')}
                   </button>
                 </div>
-                <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  بعد التحويل، أدخل معرّف الحساب الذي حوّلت منه (وأرفق صورة الإشعار إن أمكن) ثم أكّد الطلب — وسيضيف
-                  فريق الإدارة الرصيد بعد التحقق من التحويل.
-                </p>
+                <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300"> {translate('afterTransferringEnterTheAccountIdentifierYou')} </p>
               </div>
 
               <div>
-                <label className="label-base">معرّف الحساب المحوَّل منه *</label>
+                <label className="label-base">{translate('senderAccountIdentifier')}</label>
                 <input
                   type="tel"
                   inputMode="numeric"
                   dir="ltr"
                   value={senderNumber}
                   onChange={(e) => setSenderNumber(e.target.value)}
-                  placeholder="رقم الهاتف أو معرّف الحساب"
-                  className="input-base text-right"
+                  placeholder={translate('phoneNumberOrAccountIdentifier')}
+                  className="input-base"
+                  style={{ textAlign: 'match-parent' }}
                 />
               </div>
 
               <ReceiptUploadField value={receiptUrl} onChange={setReceiptUrl} />
             </div>
           ) : method ? (
-            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-300">
-              وضع تجريبي (Sandbox): لا تتم أي عملية دفع حقيقية عبر {METHOD_LABELS[method]}. عند التأكيد سيُضاف الرصيد
-              إلى حسابك فوراً — مخصّص للاختبار فقط.
-            </div>
+            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-300"> {translate('sandboxNoRealPaymentIsMadeVia')} {METHOD_LABELS(translate)[method]}{translate('confirmingAddsCreditsToYourAccountImmediately')} </div>
           ) : (
-            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-300">
-              لا تتوفر طريقة دفع حالياً. يرجى المحاولة لاحقاً.
-            </div>
+            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-300"> {translate('noPaymentMethodIsCurrentlyAvailablePlease')} </div>
           )}
 
           {/* Actions */}
           <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse">
             <button onClick={submit} disabled={submitting || !method} className="btn-brand flex-1">
               {submitting
-                ? 'جاري المعالجة...'
+                ? translate('processing')
                 : isManual
-                ? 'تأكيد طلب الدفع'
-                : `دفع تجريبي فوري — ${pkg.price} ج.م`}
+                ? translate('confirmPaymentRequest')
+                : translate('instantDemoPaymentCountEgp', { p0: pkg.price })}
             </button>
-            <button onClick={onClose} disabled={submitting} className="btn-secondary flex-1">
-              إلغاء
-            </button>
+            <button onClick={onClose} disabled={submitting} className="btn-secondary flex-1"> {translate('cancel')} </button>
           </div>
         </div>
       </div>
@@ -223,10 +215,11 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
 // Page
 // ---------------------------------------------------------------------------
 export default function BuyCredits() {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { isAuthenticated, user, refreshUser } = useAuth();
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [error, setError] = useFeedbackState();
+  const [success, setSuccess] = useFeedbackState();
   const [checkoutPkg, setCheckoutPkg] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [loadingTx, setLoadingTx] = useState(true);
@@ -284,11 +277,11 @@ export default function BuyCredits() {
       return;
     }
     if (user?.role !== 'broker') {
-      setError('شراء الرصيد متاح للمسوقين فقط.');
+      setError(translate('onlyBrokersCanBuyCredits'));
       return;
     }
     if (!paymentConfigLoaded) {
-      setError('تعذّر تحميل طرق الدفع. يرجى المحاولة مرة أخرى.');
+      setError(translate('couldNotLoadPaymentMethodsPleaseTry'));
       return;
     }
     setCheckoutPkg(pkg);
@@ -297,14 +290,14 @@ export default function BuyCredits() {
   const handleCompleted = (data) => {
     void refreshUser();
     setSuccess(
-      `تمت إضافة ${data.credits_added} رصيد إعلانات بنجاح. رصيدك الحالي: ${data.user?.listingCredits ?? ''}.`
+      translate('addedCountListingCreditsSuccessfullyYourCurrent', { p0: data.credits_added, p1: data.user?.listingCredits ?? '' })
     );
     setCheckoutPkg(null);
     loadTransactions();
   };
 
   const handlePending = () => {
-    setSuccess('تم استلام طلب الدفع. سيُضاف الرصيد بعد مراجعة الإدارة للتحويل.');
+    setSuccess(translate('paymentRequestReceivedCreditsWillBeAdded'));
     setCheckoutPkg(null);
     loadTransactions();
   };
@@ -313,28 +306,23 @@ export default function BuyCredits() {
     <div className="page-container page-section">
       {/* Heading */}
       <div className="mx-auto max-w-2xl text-center">
-        <span className="badge-brand">شراء رصيد الإعلانات</span>
-        <h1 className="heading-page mt-4">اشحن رصيدك وانشر إعلاناتك</h1>
-        <p className="mt-3 text-meta">
-          كل إعلان يُكلّف رصيداً واحداً. اختر الحزمة الأنسب وطريقة الدفع المتاحة.
-          {mockPaymentsEnabled && ' يمكنك أيضاً تجربة الدفع التجريبي.'}
+        <span className="badge-brand">{translate('buyListingCredits')}</span>
+        <h1 className="heading-page mt-4">{translate('topUpYourCreditsAndPublishListings')}</h1>
+        <p className="mt-3 text-meta"> {translate('eachListingCostsOneCreditChooseA')} {mockPaymentsEnabled && translate('youCanAlsoTryADemoPayment')}
         </p>
       </div>
 
       {paymentConfigLoaded && !availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method)) && (
-        <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-center text-sm text-amber-800 dark:text-amber-300">
-          الدفع اليدوي غير متاح حالياً. يرجى المحاولة لاحقاً.
-        </div>
+        <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-center text-sm text-amber-800 dark:text-amber-300"> {translate('manualPaymentIsCurrentlyUnavailablePleaseTry')} </div>
       )}
 
       {/* Current credits */}
       {isBroker && (
         <div className="mx-auto mt-8 flex max-w-md items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
           <div>
-            <p className="eyebrow">رصيدك الحالي</p>
+            <p className="eyebrow">{translate('yourCurrentCredits')}</p>
             <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-              {credits} {credits === 1 ? 'إعلان' : 'إعلانات'} متبقٍ
-            </p>
+              {formatNumber(credits)} {credits === 1 ? translate('listing') : translate('listings350')} {translate('remaining')} </p>
           </div>
           <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -366,7 +354,7 @@ export default function BuyCredits() {
 
       {/* Package cards */}
       <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-        {PACKAGES.map((pkg) => (
+        {PACKAGES(translate).map((pkg) => (
           <div
             key={pkg.id}
             className={`card relative flex flex-col overflow-hidden p-6 sm:p-8 ${
@@ -374,9 +362,7 @@ export default function BuyCredits() {
             }`}
           >
             {pkg.recommended && (
-              <span className="absolute left-1/2 top-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white">
-                الأكثر شعبية
-              </span>
+              <span className="absolute left-1/2 top-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-brand-600 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white"> {translate('mostPopular352')} </span>
             )}
 
             <div>
@@ -385,8 +371,8 @@ export default function BuyCredits() {
             </div>
 
             <div className="mt-5 flex items-end gap-1.5">
-              <span className="text-4xl font-extrabold text-slate-900 dark:text-slate-100">{pkg.price}</span>
-              <span className="pb-1.5 text-sm text-slate-500 dark:text-slate-400">ج.م</span>
+              <span className="text-4xl font-extrabold text-slate-900 dark:text-slate-100">{formatNumber(pkg.price)}</span>
+              <span className="pb-1.5 text-sm text-slate-500 dark:text-slate-400">{translate('egp224')}</span>
             </div>
 
             <ul className="mt-6 space-y-3">
@@ -394,19 +380,19 @@ export default function BuyCredits() {
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
                   <CheckIcon />
                 </span>
-                <span>+{pkg.credits} رصيد إعلانات</span>
+                <span>+{formatNumber(pkg.credits)} {translate('listingCredits353')}</span>
               </li>
               <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
                   <CheckIcon />
                 </span>
-                <span>الرصيد لا ينتهي بانتهاء الشهر</span>
+                <span>{translate('creditsDoNotExpireAtTheEnd')}</span>
               </li>
               <li className="flex items-start gap-2.5 text-sm text-slate-700 dark:text-slate-200">
                 <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
                   <CheckIcon />
                 </span>
-                <span>تستهلك الرصيد عند نشر الإعلان فقط</span>
+                <span>{translate('creditsAreUsedOnlyWhenYouPublish')}</span>
               </li>
             </ul>
 
@@ -419,10 +405,10 @@ export default function BuyCredits() {
               }`}
             >
               {!isAuthenticated
-                ? 'سجّل كمسوق'
+                ? translate('registerAsABroker')
                 : user?.role !== 'broker'
-                ? 'متاح للمسوقين فقط'
-                : `اشترِ +${pkg.credits} رصيد`}
+                ? translate('availableToBrokersOnly')
+                : translate('buyCountCredits', { p0: pkg.credits })}
             </button>
           </div>
         ))}
@@ -432,9 +418,9 @@ export default function BuyCredits() {
       {isBroker && (
         <div className="mx-auto mt-14 max-w-3xl">
           <header className="mb-4 flex items-end justify-between gap-4">
-            <h2 className="heading-section">سجل عمليات الشحن</h2>
+            <h2 className="heading-section">{translate('creditPurchaseHistory')}</h2>
             {transactions.length > 0 && (
-              <span className="text-meta">{transactions.length} عملية</span>
+              <span className="text-meta">{formatNumber(transactions.length)} {translate('transactions')}</span>
             )}
           </header>
 
@@ -450,20 +436,20 @@ export default function BuyCredits() {
                 <div key={tx.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-slate-900 dark:text-slate-100">{tx.amount} ج.م</span>
-                      <span className="text-sm text-slate-500 dark:text-slate-400">— {tx.credits} رصيد</span>
+                      <span className="font-bold text-slate-900 dark:text-slate-100">{formatNumber(tx.amount)} {translate('egp224')}</span>
+                      <span className="text-sm text-slate-500 dark:text-slate-400">— {formatNumber(tx.credits)} {translate('credits')}</span>
                       <StatusBadge status={tx.status} />
                     </div>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {METHOD_LABELS[tx.method] || tx.method} • {formatDate(tx.created_at)}
+                      {METHOD_LABELS(translate)[tx.method] || tx.method} • {formatDate(tx.created_at)}
                       {tx.sender_number && (
                         <>
-                          {' '}• من <span dir="ltr">{tx.sender_number}</span>
+                          {' '}{translate('from360')} <span dir="ltr">{tx.sender_number}</span>
                         </>
                       )}
                     </p>
                     {tx.status === 'rejected' && tx.rejection_reason && (
-                      <p className="mt-1 text-xs text-red-600 dark:text-red-300">سبب الرفض: {tx.rejection_reason}</p>
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-300">{translate('rejectionReason230')} {tx.rejection_reason}</p>
                     )}
                   </div>
                   {tx.receipt_url && (
@@ -473,16 +459,14 @@ export default function BuyCredits() {
                       target="_blank"
                       rel="noreferrer"
                       className="text-sm font-semibold text-brand-700 dark:text-brand-300 hover:underline"
-                    >
-                      عرض الإيصال
-                    </a>
+                    > {translate('viewReceipt')} </a>
                   )}
                 </div>
               ))}
             </div>
           ) : (
             <div className="empty-state">
-              <p className="text-meta">لا توجد عمليات شحن بعد. اختر حزمة لبدء أول عملية.</p>
+              <p className="text-meta">{translate('noCreditPurchasesYetChooseAPackage')}</p>
             </div>
           )}
         </div>
@@ -492,16 +476,13 @@ export default function BuyCredits() {
       <div className="mx-auto mt-10 max-w-2xl text-center">
         <p className="text-xs text-slate-500 dark:text-slate-400">
           {availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method))
-            ? 'الدفع اليدوي عبر فودافون كاش أو إنستاباي يُراجَع من الإدارة.'
-            : 'الدفع اليدوي غير متاح حالياً.'}
-          {mockPaymentsEnabled && ' خيارات البطاقة/فوري تجريبية حالياً وتضيف الرصيد فوراً.'}
+            ? translate('manualVodafoneCashOrInstapayTransfersAre')
+            : translate('manualPaymentIsCurrentlyUnavailable')}
+          {mockPaymentsEnabled && translate('cardfawryOptionsAreCurrentlyForTestingAnd')}
         </p>
         {!isAuthenticated && (
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-            هل أنت مسوق عقاري؟{' '}
-            <Link to="/auth" className="font-semibold text-brand-700 dark:text-brand-300 hover:underline">
-              سجّل حسابك الآن
-            </Link>
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300"> {translate('areYouAPropertyBroker')}{' '}
+            <Link to="/auth" className="font-semibold text-brand-700 dark:text-brand-300 hover:underline"> {translate('registerYourAccountNow')} </Link>
           </p>
         )}
       </div>

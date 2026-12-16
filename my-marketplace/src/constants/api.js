@@ -1,3 +1,4 @@
+import { ar } from '../i18n/dictionaries.js';
 // API Configuration
 const API_BASE_URL = import.meta.env.VITE_API_URL || (typeof window === 'undefined' || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) ? 'http://localhost:5002/api' : '/api');
 
@@ -20,14 +21,14 @@ export const API_ENDPOINTS = {
   REJECT_REGISTRATION: (id) => `${API_BASE_URL}/admin/registrations/${id}/reject`,
 };
 
-export const PROPERTY_TYPES = [
-  { value: 'apartment', label: 'شقة' },
-  { value: 'villa', label: 'فيلا' },
-  { value: 'duplex', label: 'دوبلكس' },
-  { value: 'shop', label: 'محل' },
-  { value: 'office', label: 'مكتب' },
-  { value: 'warehouse', label: 'مخزن' }
-];
+export const PROPERTY_TYPES = (translate) => ([
+  { value: 'apartment', label: translate('apartment') },
+  { value: 'villa', label: translate('villa') },
+  { value: 'duplex', label: translate('duplex') },
+  { value: 'shop', label: translate('shop') },
+  { value: 'office', label: translate('office') },
+  { value: 'warehouse', label: translate('warehouse') }
+]);
 
 export const PROPERTY_SUBTYPES = {
   apartment: ['furnished', 'unfurnished', 'semi_furnished'],
@@ -38,35 +39,35 @@ export const PROPERTY_SUBTYPES = {
   warehouse: ['small', 'large']
 };
 
-export const OFFER_TYPES = [
-  { value: 'sale', label: 'للبيع' },
-  { value: 'rent', label: 'للإيجار' }
-];
+export const OFFER_TYPES = (translate) => ([
+  { value: 'sale', label: translate('forSale') },
+  { value: 'rent', label: translate('forRent') }
+]);
 
-export const USER_ROLES = [
-  { value: 'broker', label: 'مسوق' },
-  { value: 'seeker', label: 'باحث' },
-  { value: 'admin', label: 'إدارة' }
-];
+export const USER_ROLES = (translate) => ([
+  { value: 'broker', label: translate('broker') },
+  { value: 'seeker', label: translate('propertySeeker') },
+  { value: 'admin', label: translate('administration') }
+]);
 
 export const CITIES = [
-  'القاهرة',
-  'الإسكندرية',
-  'الجيزة',
-  'المنصورة',
-  'طنطا',
-  'أسيوط',
-  'سوهاج',
-  'قنا',
-  'الأقصر',
-  'أسوان',
-  'بورسعيد',
-  'الإسماعيلية',
-  'السويس',
-  'شرم الشيخ',
-  'الغردقة',
-  'مرسى مطروح',
-  'كفر الشيخ',
-  'دمياط',
-  'بني سويف'
+  ar.cairo,
+  ar.alexandria,
+  ar.giza,
+  ar.mansoura,
+  ar.tanta,
+  ar.asyut,
+  ar.sohag,
+  ar.qena,
+  ar.luxor,
+  ar.aswan,
+  ar.portSaid,
+  ar.ismailia,
+  ar.suez,
+  ar.sharmElSheikh,
+  ar.hurghada,
+  ar.marsaMatruh,
+  ar.kafrElSheikh,
+  ar.damietta,
+  ar.beniSuef
 ];

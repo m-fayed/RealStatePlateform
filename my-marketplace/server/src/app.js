@@ -11,6 +11,7 @@ import uploadsRoutes from './routes/uploads.routes.js';
 import { PUBLIC_UPLOADS_DIR, readDocument } from './lib/uploads.js';
 import { requireAuth } from './middleware/auth.middleware.js';
 import prisma from './lib/prisma.js';
+import { localizeResponses } from './lib/language.js';
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use(
     credentials: true,
   })
 );
+app.use(localizeResponses);
 app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 

@@ -1,4 +1,5 @@
 import process from 'node:process';
+import { localizeMessage, requestLanguage } from '../server/src/lib/language.js';
 
 let setupPromise;
 
@@ -26,6 +27,6 @@ export default async function handler(req, res) {
     console.error('API initialization failed. Check DATABASE_URL and startup configuration; apply migrations before serving requests.');
     res.statusCode = 500;
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-    res.end('API initialization failed. Configure DATABASE_URL and apply migrations before starting the API.');
+    res.end(localizeMessage('API initialization failed. Configure DATABASE_URL and apply migrations before starting the API.', requestLanguage(req.headers['accept-language'])));
   }
 }

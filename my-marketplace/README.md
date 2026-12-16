@@ -1,12 +1,39 @@
 # عقاري — Egyptian real estate marketplace
 
-Arabic RTL marketplace for seekers and manually reviewed brokers. The current
+English and Arabic marketplace for seekers and manually reviewed brokers. The current
 implementation uses React 19, Vite 8, Tailwind CSS 4 and Axios; an Express REST
 API with Zod validation, bcrypt/JWT authentication; and **PostgreSQL through Prisma 6**.
 
 This is a tested development baseline, not a production-readiness certification.
 Card/Fawry have no real payment gateway. OTP, password recovery, notifications,
 government license verification, reviews and favorites are not implemented.
+
+## Languages
+
+New visitors start in English. Use **العربية** in the Navbar to switch to Arabic,
+or **EN** to switch back. The switch is beside the theme toggle on desktop and in
+the mobile menu. It updates immediately without reloading and saves the choice in
+`localStorage` under `aqari-lang`. Invalid or unavailable saved choices fall back
+to English. The head script applies the saved language and direction before paint,
+alongside the existing theme initialization. Arabic uses RTL and `ar-EG`; English
+uses LTR and `en-US` for numbers, currency, dates and times.
+
+UI copy lives in `src/i18n/dictionaries.js`, which exports matching `en` and `ar`
+dictionaries. Components use `useLanguage().t(key, values)`. User listing content,
+names and messages are shown as stored. City options retain existing API values
+while displaying translated labels. The shared API client sends `Accept-Language`;
+the server localizes human-readable response messages and defaults to English.
+Server message translations are shared through `server/src/lib/message-dictionaries.js`;
+request negotiation and dynamic messages live in `server/src/lib/language.js`.
+
+To add a language, add a dictionary with every existing key and matching interpolation
+placeholders, register it and its locale/direction in `src/i18n/language.js`, then
+update the provider, switcher labels and inline head initializer to recognize it.
+Add server message translations and negotiation support for the same language.
+Extend the key-parity, persistence, direction and locale tests, and check every
+page at desktop and mobile widths in both themes. Run `npm test`, `npm run build`
+and `npm run lint`. Seed text is English for new empty demos; re-seeding preserves
+existing content and accounts.
 
 ## Requirements and setup
 
@@ -213,14 +240,14 @@ When the listings table is empty, seed creates these approved, active examples
 
 | Title | Price | City | Area |
 | --- | ---: | --- | --- |
-| شقة للبيع في التجمع الخامس | 4,500,000 | القاهرة | التجمع الخامس |
-| شقة للإيجار في سموحة | 18,000 | الإسكندرية | سموحة |
-| فيلا للبيع في الشيخ زايد | 12,500,000 | الجيزة | الشيخ زايد |
+| Apartment for sale in Fifth Settlement | 4,500,000 | Cairo | Fifth Settlement |
+| Apartment for rent in Smouha | 18,000 | Alexandria | Smouha |
+| Villa for sale in Sheikh Zayed | 12,500,000 | Giza | Sheikh Zayed |
 
 On the disposable demo, visitors can choose a role on the login page to fill the
-form, then press **تسجيل الدخول**. Newly registered accounts persist in the shared
+form, then press **Log in** (or **تسجيل الدخول** in Arabic). Newly registered accounts persist in the shared
 PostgreSQL database across function instances. Shared demo accounts keep the
-fixed IDs created by the unchanged seed.
+fixed IDs preserved by the seed.
 
 | Demo role | Phone | Password |
 | --- | --- | --- |

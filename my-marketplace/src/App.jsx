@@ -1,3 +1,5 @@
+import { useLanguage } from './hooks/useLanguage';
+import { formatNumber } from './utils/formatters';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { useAuth } from './hooks/useAuth';
@@ -21,6 +23,7 @@ import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 
 function Footer() {
+  const { t: translate } = useLanguage();
   return (
     <footer className="mt-16 border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
       <div className="page-container py-10">
@@ -35,50 +38,45 @@ function Footer() {
                   <path d="M10 21v-6h4v6" />
                 </svg>
               </span>
-              <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
+              <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">{translate('aqari')}</span>
             </Link>
-            <p className="mt-3 max-w-xs text-sm text-slate-500 dark:text-slate-400">
-              منصة التسويق العقاري في مصر — حسابات مسوقين تُراجَع من الإدارة قبل التفعيل.
-            </p>
+            <p className="mt-3 max-w-xs text-sm text-slate-500 dark:text-slate-400"> {translate('egyptsPropertyMarketplaceBrokerAccountsAreReviewed')} </p>
           </div>
 
           {/* For seekers */}
           <div>
-            <h3 className="eyebrow">للباحثين</h3>
+            <h3 className="eyebrow">{translate('forPropertySeekers')}</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">تصفح الإعلانات</Link></li>
-              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">إنشاء حساب باحث</Link></li>
+              <li><Link to="/" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('browseListings')}</Link></li>
+              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('createASeekerAccount')}</Link></li>
             </ul>
           </div>
 
           {/* For brokers */}
           <div>
-            <h3 className="eyebrow">للمسوقين</h3>
+            <h3 className="eyebrow">{translate('forBrokers')}</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">سجّل كمسوق</Link></li>
-              <li><Link to="/dashboard" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">لوحة التحكم</Link></li>
+              <li><Link to="/auth" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('registerAsABroker')}</Link></li>
+              <li><Link to="/dashboard" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('dashboard')}</Link></li>
             </ul>
           </div>
 
           {/* About */}
           <div>
-            <h3 className="eyebrow">عن المنصة</h3>
+            <h3 className="eyebrow">{translate('aboutAqari')}</h3>
             <ul className="mt-4 space-y-2 text-sm">
-              <li><Link to="/terms" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">الشروط والاتفاقية</Link></li>
-              <li><Link to="/privacy" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">سياسة الخصوصية</Link></li>
-              <li><Link to="/contact" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">تواصل معنا</Link></li>
+              <li><Link to="/terms" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('termsOfUse')}</Link></li>
+              <li><Link to="/privacy" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('privacyPolicy')}</Link></li>
+              <li><Link to="/contact" className="text-slate-600 dark:text-slate-300 transition hover:text-slate-900 dark:hover:text-slate-100">{translate('contactUs')}</Link></li>
             </ul>
           </div>
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-700 pt-6 sm:flex-row">
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            © {new Date().getFullYear()} عقاري — جميع الحقوق محفوظة
-          </p>
+            © {formatNumber(new Date().getFullYear())} {translate('aqariAllRightsReserved')} </p>
           <p className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            صُنع بإتقان في مصر
-          </p>
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {translate('madeWithCareInEgypt')} </p>
         </div>
       </div>
     </footer>
@@ -86,6 +84,7 @@ function Footer() {
 }
 
 function AppContent() {
+
   const { isAuthenticated } = useAuth();
 
   return (
@@ -152,6 +151,7 @@ function AppContent() {
 }
 
 function App() {
+
   return (
     <Router>
       <AuthProvider>

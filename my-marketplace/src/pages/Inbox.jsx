@@ -1,3 +1,6 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
@@ -5,6 +8,7 @@ import { chatService } from '../services';
 import { timeAgo } from '../utils/formatters';
 
 function RowSkeleton() {
+
   return (
     <div className="card flex items-center gap-4 p-4">
       <div className="skeleton h-12 w-12 shrink-0 rounded-full" />
@@ -17,8 +21,8 @@ function RowSkeleton() {
   );
 }
 
-function initialsOf(name) {
-  return (name || '؟')
+function initialsOf(name, fallback) {
+  return (name || fallback)
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -28,11 +32,12 @@ function initialsOf(name) {
 }
 
 export default function Inbox() {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useFeedbackState();
 
   useEffect(() => {
     let cancelled = false;
@@ -43,7 +48,7 @@ export default function Inbox() {
         if (cancelled) return;
         if (res.data.success) setConversations(res.data.conversations);
       } catch {
-        if (!cancelled) setError('تعذّر تحميل المحادثات.');
+        if (!cancelled) setError(translate('couldNotLoadConversations'));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -56,16 +61,14 @@ export default function Inbox() {
       clearInterval(interval);
       window.removeEventListener('focus', refresh);
     };
-  }, []);
+  }, [translate, setError]);
 
   return (
     <div className="page-container page-section">
       <div className="mx-auto max-w-3xl">
         <div className="mb-6">
-          <h1 className="heading-page">محادثاتي</h1>
-          <p className="mt-1.5 text-meta">
-            كل محادثاتك مع المسوقين والباحثين في مكان واحد.
-          </p>
+          <h1 className="heading-page">{translate('myConversations')}</h1>
+          <p className="mt-1.5 text-meta"> {translate('allYourConversationsWithBrokersAndSeekers')} </p>
         </div>
 
         {loading ? (
@@ -82,13 +85,9 @@ export default function Inbox() {
         ) : conversations.length === 0 ? (
           <div className="empty-state">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">💬</div>
-            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-              لا توجد محادثات بعد
-            </h3>
-            <p className="mt-1 text-meta">
-              ابدأ محادثة بالضغط على زر "محادثة" في أي إعلان.
-            </p>
-            <Link to="/" className="btn-brand mt-6">تصفّح الإعلانات</Link>
+            <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100"> {translate('noConversationsYet')} </h3>
+            <p className="mt-1 text-meta"> {translate('startAConversationWithTheChatButton')} </p>
+            <Link to="/" className="btn-brand mt-6">{translate('browseListings403')}</Link>
           </div>
         ) : (
           <ul className="space-y-3">
@@ -98,17 +97,17 @@ export default function Inbox() {
                 <li key={c.id}>
                   <button
                     onClick={() => navigate(`/chat/${c.id}`)}
-                    className="card-hover flex w-full items-center gap-4 p-4 text-right"
+                    className="card-hover flex w-full items-center gap-4 p-4 text-start"
                   >
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-base font-bold text-white">
-                      {initialsOf(c.counterparty?.name)}
+                      {initialsOf(c.counterparty?.name, translate('unknownInitial'))}
                     </div>
 
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
                         <p className="truncate font-semibold text-slate-900 dark:text-slate-100">
-                          {c.counterparty?.name || 'مستخدم'}
-                          {c.unread_count > 0 && <span className="badge-brand mr-2" aria-label={`${c.unread_count} رسائل غير مقروءة`}>{c.unread_count}</span>}
+                          {c.counterparty?.name || translate('user')}
+                          {c.unread_count > 0 && <span className="badge-brand ms-2" aria-label={translate('countUnreadMessages', { p0: c.unread_count })}>{formatNumber(c.unread_count)}</span>}
                         </p>
                         <span className="shrink-0 text-xs text-slate-400">
                           {timeAgo(c.updated_at)}
@@ -116,20 +115,17 @@ export default function Inbox() {
                       </div>
 
                       {c.listing?.title && (
-                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                          إعلان: {c.listing.title}
+                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400"> {translate('listing405')} {c.listing.title}
                         </p>
                       )}
 
                       {c.last_message ? (
                         <p className="mt-1 truncate text-sm text-slate-600 dark:text-slate-300">
-                          {isMine && <span className="text-slate-400">أنت: </span>}
+                          {isMine && <span className="text-slate-400">{translate('you')} </span>}
                           {c.last_message.body}
                         </p>
                       ) : (
-                        <p className="mt-1 text-sm italic text-slate-400">
-                          لم تُرسل أي رسائل بعد
-                        </p>
+                        <p className="mt-1 text-sm italic text-slate-400"> {translate('noMessagesYet')} </p>
                       )}
                     </div>
                   </button>

@@ -1,11 +1,14 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState } from 'react';
 import { listingsService } from '../services';
 
-const BOOST_OPTIONS = [
+const BOOST_OPTIONS = (translate) => ([
   {
     id: 'top',
-    label: 'الظهور في أعلى البحث',
-    tagline: 'يظهر إعلانك في صدارة نتائج البحث',
+    label: translate('topOfSearch'),
+    tagline: translate('showYourListingAtTheTopOf'),
     durations: [
       { days: 3, cost: 30 },
       { days: 7, cost: 60 },
@@ -13,22 +16,23 @@ const BOOST_OPTIONS = [
   },
   {
     id: 'badge',
-    label: 'شارة مميز',
-    tagline: 'تُضاف شارة "مميز" على بطاقة الإعلان',
+    label: translate('featuredBadge'),
+    tagline: translate('addAFeaturedBadgeToYourListing'),
     fixed: { days: 7, cost: 20 },
   },
   {
     id: 'premium',
-    label: 'الترقية المميزة',
-    tagline: 'الأولوية القصوى — أعلى من كل الإعلانات الأخرى',
+    label: translate('premiumBoost'),
+    tagline: translate('highestPriorityAboveAllOtherListings'),
     fixed: { days: 7, cost: 80 },
   },
-];
+]);
 
 export default function BoostModal({ listing, credits, onClose, onBoosted }) {
+  const { t: translate } = useLanguage();
   const [selectedDays, setSelectedDays] = useState({ top: 3 });
   const [submitting, setSubmitting] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useFeedbackState();
 
   const handleActivate = async (option) => {
     setError('');
@@ -43,7 +47,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
     }
 
     if (credits < cost) {
-      setError(`الرصيد غير كافٍ. تحتاج ${cost} رصيد ولديك ${credits} فقط.`);
+      setError(translate('insufficientCreditsYouNeedCountCreditsAnd', { p0: cost, p1: credits }));
       return;
     }
 
@@ -54,7 +58,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
         onBoosted?.(response.data);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'تعذّر تفعيل الترقية');
+      setError(err.response?.data?.message || translate('couldNotActivateBoost'));
     } finally {
       setSubmitting(null);
     }
@@ -65,12 +69,12 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
       <div className="card max-h-[90vh] w-full max-w-3xl overflow-y-auto">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5 sm:px-8">
           <div>
-            <h2 className="heading-section">رقّي إعلانك</h2>
+            <h2 className="heading-section">{translate('boostYourListing')}</h2>
             <p className="mt-1 text-meta line-clamp-1">
               {listing?.title}
             </p>
           </div>
-          <button onClick={onClose} className="btn-ghost btn-sm" aria-label="إغلاق">
+          <button onClick={onClose} className="btn-ghost btn-sm" aria-label={translate('close')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
               <line x1="6" y1="6" x2="18" y2="18" />
@@ -81,10 +85,9 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
         <div className="p-6 sm:p-8">
           <div className="mb-5 flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-slate-950 p-4">
             <div>
-              <p className="eyebrow">رصيدك</p>
+              <p className="eyebrow">{translate('yourCredits')}</p>
               <p className="mt-0.5 text-base font-bold text-slate-900 dark:text-slate-100">
-                {credits} رصيد
-              </p>
+                {formatNumber(credits)} {translate('credits')} </p>
             </div>
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -101,7 +104,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
           )}
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {BOOST_OPTIONS.map((option) => {
+            {BOOST_OPTIONS(translate).map((option) => {
               const days = option.fixed?.days ?? (selectedDays[option.id] ?? option.durations[0].days);
               const cost = option.fixed?.cost
                 ?? option.durations.find((d) => d.days === days)?.cost;
@@ -114,10 +117,10 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{option.tagline}</p>
 
                   <div className="mt-4 flex items-end gap-1.5">
-                    <span className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{cost}</span>
-                    <span className="pb-1 text-xs text-slate-500 dark:text-slate-400">رصيد</span>
+                    <span className="text-3xl font-extrabold text-slate-900 dark:text-slate-100">{formatNumber(cost)}</span>
+                    <span className="pb-1 text-xs text-slate-500 dark:text-slate-400">{translate('credits')}</span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">المدة: {days} أيام</p>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{translate('duration')} {formatNumber(days)} {translate('days')}</p>
 
                   {option.durations && (
                     <div className="segmented mt-4 grid-cols-2">
@@ -130,8 +133,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
                             onClick={() => setSelectedDays((p) => ({ ...p, [option.id]: d.days }))}
                             className={`segmented-item ${active ? 'segmented-item-active' : ''}`}
                           >
-                            {d.days} أيام
-                          </button>
+                            {formatNumber(d.days)} {translate('days')} </button>
                         );
                       })}
                     </div>
@@ -142,7 +144,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
                     disabled={!enough || submitting !== null}
                     className="mt-5 w-full rounded-xl bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {isSubmitting ? 'جاري التفعيل...' : enough ? 'تفعيل' : 'الرصيد غير كافٍ'}
+                    {isSubmitting ? translate('activating') : enough ? translate('activate') : translate('insufficientCredits')}
                   </button>
                 </div>
               );

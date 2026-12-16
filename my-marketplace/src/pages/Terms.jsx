@@ -1,30 +1,32 @@
+import { useLanguage } from '../hooks/useLanguage';
 export default function Terms() {
+  const { t: translate } = useLanguage();
   return (
-    <div className="page-container page-section" dir="rtl">
+    <div className="page-container page-section">
       <article className="card mx-auto max-w-3xl p-6 sm:p-10">
-        <h1 className="heading-page">الشروط والاتفاقية</h1>
-        <p className="mt-4 text-meta">توضح هذه الشروط طريقة استخدام منصة عقاري والخدمات المتاحة عليها.</p>
+        <h1 className="heading-page">{translate('termsOfUse')}</h1>
+        <p className="mt-4 text-meta">{translate('theseTermsExplainHowToUseAqari')}</p>
 
         <div className="mt-8 space-y-6 text-sm leading-8 text-slate-700 dark:text-slate-200">
           <section>
-            <h2 className="heading-section">الحسابات ومراجعة المسوقين</h2>
-            <p className="mt-2">يمكن للباحث إنشاء حساب للتواصل بشأن العقارات. يرسل المسوق بياناته ورقم رخصته وصورة منها، وتراجع الإدارة الطلب قبل تفعيل الحساب. هذه مراجعة إدارية للمستندات المقدمة وليست تحققاً من جهة حكومية.</p>
+            <h2 className="heading-section">{translate('accountsAndBrokerReviews')}</h2>
+            <p className="mt-2">{translate('seekersCanCreateAccountsToDiscussProperties')}</p>
           </section>
           <section>
-            <h2 className="heading-section">الإعلانات</h2>
-            <p className="mt-2">يلتزم المسوق بتقديم معلومات صحيحة ومحدثة عن العقار والسعر والموقع، وبأن يكون مخولاً بعرضه. تخضع الإعلانات لمراجعة الإدارة قبل النشر، وقد تُرفض أو تُخفى عند مخالفة الشروط أو ورود معلومات مضللة.</p>
+            <h2 className="heading-section">{translate('listings')}</h2>
+            <p className="mt-2">{translate('brokersMustProvideAccurateCurrentPropertyPrice')}</p>
           </section>
           <section>
-            <h2 className="heading-section">الرصيد والمدفوعات</h2>
-            <p className="mt-2">يستخدم المسوق رصيد الإعلانات لنشر الإعلانات أو تمييزها بحسب الخيارات المتاحة. طلبات التحويل اليدوي عبر وسائل الدفع المعروضة تبقى قيد المراجعة، ولا يضاف الرصيد إلا بعد اعتماد الإدارة للتحويل. وقد لا تتاح بعض وسائل الدفع في كل الأوقات.</p>
+            <h2 className="heading-section">{translate('creditsAndPayments')}</h2>
+            <p className="mt-2">{translate('brokersUseListingCreditsToPublishOr')}</p>
           </section>
           <section>
-            <h2 className="heading-section">المحتوى والسلوك الممنوع</h2>
-            <p className="mt-2">يُمنع نشر معلومات كاذبة أو منتحلة، أو محتوى مخالف للقانون، أو بيانات وصور لا يملك المستخدم حق استخدامها، أو محتوى ينتهك خصوصية الآخرين أو يهدف إلى الاحتيال أو الإضرار بالمستخدمين.</p>
+            <h2 className="heading-section">{translate('prohibitedContentAndConduct')}</h2>
+            <p className="mt-2">{translate('falseOrImpersonatedInformationUnlawfulContentData')}</p>
           </section>
           <section>
-            <h2 className="heading-section">دور المنصة</h2>
-            <p className="mt-2">عقاري منصة وسيطة لعرض الإعلانات وتسهيل التواصل بين الباحثين والمسوقين. المنصة ليست طرفاً في البيع أو الإيجار أو أي اتفاق بين المستخدمين، وعلى أطراف التعامل التحقق من التفاصيل والاتفاقات والمستندات مباشرةً قبل إتمامها.</p>
+            <h2 className="heading-section">{translate('thePlatformsRole')}</h2>
+            <p className="mt-2">{translate('aqariIsAnIntermediaryForDisplayingListings')}</p>
           </section>
         </div>
       </article>

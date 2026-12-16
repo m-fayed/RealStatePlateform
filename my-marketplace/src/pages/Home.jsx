@@ -1,3 +1,6 @@
+import { cityLabel } from '../i18n/language';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listingsService } from '../services';
@@ -5,24 +8,25 @@ import ListingCard from '../components/ListingCard';
 import FilterPanel from '../components/FilterPanel';
 import { CITIES } from '../constants/api';
 
-const QUICK_TYPES = [
-  { value: '', label: 'الكل', icon: '🏘️' },
-  { value: 'apartment', label: 'شقة', icon: '🏢' },
-  { value: 'villa', label: 'فيلا', icon: '🏡' },
-  { value: 'duplex', label: 'دوبلكس', icon: '🏠' },
-  { value: 'shop', label: 'محل', icon: '🛍️' },
-  { value: 'office', label: 'مكتب', icon: '🏬' },
-  { value: 'warehouse', label: 'مخزن', icon: '🏭' }
-];
+const QUICK_TYPES = (translate) => ([
+  { value: '', label: translate('all'), icon: '🏘️' },
+  { value: 'apartment', label: translate('apartment'), icon: '🏢' },
+  { value: 'villa', label: translate('villa'), icon: '🏡' },
+  { value: 'duplex', label: translate('duplex'), icon: '🏠' },
+  { value: 'shop', label: translate('shop'), icon: '🛍️' },
+  { value: 'office', label: translate('office'), icon: '🏬' },
+  { value: 'warehouse', label: translate('warehouse'), icon: '🏭' }
+]);
 
-const TRUST_ITEMS = [
-  { icon: '🛡️', label: 'مسوقون تُراجَع حساباتهم', value: 'مراجعة إدارية' },
-  { icon: '✅', label: 'إعلانات تُراجَع قبل النشر', value: 'مراجعة إدارية' },
-  { icon: '⚡', label: 'تواصل مباشر', value: 'فوري' },
-  { icon: '🇪🇬', label: 'تغطية', value: 'كل مصر' }
-];
+const TRUST_ITEMS = (translate) => ([
+  { icon: '🛡️', label: translate('brokerAccountsReviewed'), value: translate('teamReview') },
+  { icon: '✅', label: translate('listingsReviewedBeforePublication'), value: translate('teamReview') },
+  { icon: '⚡', label: translate('directContact'), value: translate('instant') },
+  { icon: '🇪🇬', label: translate('coverage'), value: translate('allOfEgypt') }
+]);
 
 function CardSkeleton() {
+
   return (
     <div className="card overflow-hidden">
       <div className="skeleton aspect-[4/3] rounded-none" />
@@ -41,6 +45,7 @@ function CardSkeleton() {
 }
 
 export default function Home() {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -107,21 +112,13 @@ export default function Home() {
         <div className="page-container relative py-16 sm:py-20 lg:py-24">
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90 ring-1 ring-inset ring-white/20 backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              مسوقون تُراجَع حساباتهم • إعلانات تُراجَع قبل النشر
-            </span>
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> {translate('brokerAccountsReviewedListingsReviewedBeforePublication')} </span>
 
-            <h1 className="heading-hero mt-5 text-balance text-white">
-              عقارك الجديد
-              <br />
-              <span className="bg-gradient-to-l from-brand-200 to-white bg-clip-text text-transparent">
-                على بُعد ضغطة زر
-              </span>
+            <h1 className="heading-hero mt-5 text-balance text-white"> {translate('yourNewProperty')} <br />
+              <span className="bg-gradient-to-l from-brand-200 to-white bg-clip-text text-transparent"> {translate('isAClickAway')} </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base text-white/80 sm:text-lg">
-              منصة تسويق عقاري تراجع حسابات المسوقين وإعلاناتهم قبل النشر، لتواصل أوضح بين الباحث والمسوق.
-            </p>
+            <p className="mt-5 max-w-xl text-base text-white/80 sm:text-lg"> {translate('aPropertyMarketplaceThatReviewsBrokerAccounts')} </p>
 
             {/* Search bar */}
             <form
@@ -137,7 +134,7 @@ export default function Home() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="ابحث عن عقار، حي، أو وصف..."
+                  placeholder={translate('searchPropertiesNeighborhoodsOrDescriptions')}
                   className="w-full bg-transparent py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                 />
               </div>
@@ -147,19 +144,17 @@ export default function Home() {
                 onChange={(e) => setFilters((p) => ({ ...p, city: e.target.value }))}
                 className="rounded-xl bg-transparent px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none"
               >
-                <option value="">كل المدن</option>
+                <option value="">{translate('allCities')}</option>
                 {CITIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+                  <option key={c} value={c}>{cityLabel(c)}</option>
                 ))}
               </select>
-              <button type="submit" className="btn-brand btn-lg sm:!py-2.5">
-                بحث
-              </button>
+              <button type="submit" className="btn-brand btn-lg sm:!py-2.5"> {translate('search')} </button>
             </form>
 
             {/* Quick property type chips */}
             <div className="mt-6 -mb-2 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-              {QUICK_TYPES.map((t) => {
+              {QUICK_TYPES(translate).map((t) => {
                 const active = filters.property_type === t.value;
                 return (
                   <button
@@ -184,7 +179,7 @@ export default function Home() {
       {/* Trust strip */}
       <section className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
         <div className="page-container grid grid-cols-2 gap-4 py-6 sm:grid-cols-4">
-          {TRUST_ITEMS.map((s) => (
+          {TRUST_ITEMS(translate).map((s) => (
             <div key={s.label} className="flex items-center gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-lg">
                 {s.icon}
@@ -210,11 +205,11 @@ export default function Home() {
           <div>
             <header className="mb-5 flex items-end justify-between gap-4">
               <div>
-                <h2 className="heading-section">أحدث الإعلانات</h2>
+                <h2 className="heading-section">{translate('latestListings')}</h2>
                 <p className="mt-1 text-meta">
                   {loading
-                    ? 'جاري البحث...'
-                    : `${listings.length} ${listings.length === 1 ? 'عقار متاح' : 'عقارات متاحة'}`}
+                    ? translate('searching')
+                    : `${formatNumber(listings.length)} ${listings.length === 1 ? translate('propertyAvailable') : translate('propertiesAvailable')}`}
                 </p>
               </div>
             </header>
@@ -240,15 +235,9 @@ export default function Home() {
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">
                   🏠
                 </div>
-                <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  لا توجد إعلانات تطابق بحثك
-                </h3>
-                <p className="mt-1 text-meta">
-                  جرّب تعديل الفلاتر أو إعادة تعيينها لرؤية المزيد من النتائج.
-                </p>
-                <button onClick={resetFilters} className="btn-secondary mt-6">
-                  إعادة تعيين الفلاتر
-                </button>
+                <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100"> {translate('noListingsMatchYourSearch')} </h3>
+                <p className="mt-1 text-meta"> {translate('tryChangingOrResettingTheFiltersTo')} </p>
+                <button onClick={resetFilters} className="btn-secondary mt-6"> {translate('resetFilters')} </button>
               </div>
             )}
           </div>

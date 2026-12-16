@@ -14,7 +14,7 @@ test('theme is resolved in the head before paint, with saved choices taking prec
     for (const systemDark of [true, false]) {
       let dark;
       runInNewContext(script[1], {
-        localStorage: { getItem: (key) => { assert.equal(key, 'aqari-theme'); return stored; } },
+        localStorage: { getItem: (key) => { assert.ok(['aqari-theme', 'aqari-lang'].includes(key)); return key === 'aqari-theme' ? stored : null; } },
         matchMedia: (query) => { assert.equal(query, '(prefers-color-scheme: dark)'); return { matches: systemDark }; },
         document: { documentElement: { classList: { toggle: (name, value) => { assert.equal(name, 'dark'); dark = value; } } } },
       });
@@ -36,9 +36,9 @@ test('frontend renders authentication, listing editing and protected content', a
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
   try {
     const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
-    assert.match(renderScreen('auth'), /تسجيل الدخول/);
+    assert.match(renderScreen('auth'), /Log in/);
     const edit = renderScreen('edit');
-    assert.match(edit, /حفظ التعديلات/);
+    assert.match(edit, /Save changes/);
     assert.match(edit, /value="Smoke Test Apartment"/);
     assert.match(edit, /photo\.png/);
     assert.match(renderScreen('card'), /Smoke Test Apartment/);
@@ -59,19 +59,19 @@ test('demo login buttons are visible only with the frontend demo flag enabled', 
     try {
       const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
       const login = renderScreen('auth');
-      for (const label of ['تجربة حساب الباحث', 'تجربة حساب المسوق']) {
+      for (const label of ['Try seeker account', 'Try broker account']) {
         assert.equal(login.includes(label), flag === 'true');
       }
     } finally { await server.close(); }
   }
 });
 
-test('production frontend bundles successfully with Arabic RTL entry point', async () => {
+test('production frontend bundles successfully with English LTR entry point', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-smoke-build-'));
   try {
     await build({ logLevel: 'warn', build: { outDir: directory, emptyOutDir: true } });
     const html = await readFile(path.join(directory, 'index.html'), 'utf8');
-    assert.match(html, /lang="ar" dir="rtl"/);
+    assert.match(html, /lang="en" dir="ltr"/);
     assert.match(html, /assets\/index-.*\.js/);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

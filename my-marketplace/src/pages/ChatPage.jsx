@@ -1,8 +1,10 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { useLanguage } from '../hooks/useLanguage';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { chatService } from '../services';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatTime } from '../utils/formatters';
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -16,6 +18,7 @@ function mergeMessages(previous, incoming) {
 }
 
 function MessageBubble({ message, isMine }) {
+  const { t: translate } = useLanguage();
   return (
     <div className={`flex ${isMine ? 'justify-start' : 'justify-end'}`}>
       <div
@@ -27,11 +30,8 @@ function MessageBubble({ message, isMine }) {
       >
         <p className="whitespace-pre-wrap break-words">{message.body}</p>
         <p className={`mt-1 text-[10px] ${isMine ? 'text-white/70' : 'text-slate-400'}`}>
-          {new Date(message.created_at).toLocaleTimeString('ar-EG', {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
-          {isMine && message.read_at && ' • تمت القراءة'}
+          {formatTime(message.created_at)}
+          {isMine && message.read_at && translate('read')}
         </p>
       </div>
     </div>
@@ -39,13 +39,14 @@ function MessageBubble({ message, isMine }) {
 }
 
 function ChatConversation() {
+  const { t: translate } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useFeedbackState();
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
   const scrollRef = useRef(null);
@@ -76,9 +77,9 @@ function ChatConversation() {
         if (cancelled) return;
         const status = err.response?.status;
         if (status === 403 || status === 404) {
-          setError('هذه المحادثة غير متاحة لك.');
+          setError(translate('thisConversationIsNotAvailableToYou'));
         } else {
-          setError('تعذّر تحميل المحادثة.');
+          setError(translate('couldNotLoadConversation'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -87,7 +88,7 @@ function ChatConversation() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, translate, setError]);
 
   // Polling — refetch messages every few seconds while the page is open.
   useEffect(() => {
@@ -144,7 +145,7 @@ function ChatConversation() {
       if (scrollRef.current) restoreScrollRef.current = { height: scrollRef.current.scrollHeight, top: scrollRef.current.scrollTop };
       setMessages((previous) => mergeMessages(previous, res.data.messages));
       setNextCursor(res.data.next_cursor);
-    } catch { alert('تعذّر تحميل الرسائل السابقة'); }
+    } catch { alert(translate('couldNotLoadEarlierMessages')); }
     finally { setLoadingOlder(false); }
   };
 
@@ -160,7 +161,7 @@ function ChatConversation() {
         setInput('');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'تعذّر إرسال الرسالة');
+      alert(err.response?.data?.message || translate('couldNotSendMessage'));
     } finally {
       setSending(false);
     }
@@ -184,7 +185,7 @@ function ChatConversation() {
       <div className="page-container page-section text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">💬</div>
         <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">{error}</h2>
-        <button onClick={() => navigate('/')} className="btn-brand mt-6">العودة للرئيسية</button>
+        <button onClick={() => navigate('/')} className="btn-brand mt-6">{translate('backToHome')}</button>
       </div>
     );
   }
@@ -193,7 +194,7 @@ function ChatConversation() {
 
   const counterparty = conversation.counterparty;
   const listing = conversation.listing;
-  const initials = (counterparty?.name || '؟')
+  const initials = (counterparty?.name || translate('unknownInitial'))
     .trim()
     .split(/\s+/)
     .slice(0, 2)
@@ -209,10 +210,8 @@ function ChatConversation() {
           className="mb-3 inline-flex items-center gap-1 self-start text-sm font-medium text-slate-500 dark:text-slate-400 transition hover:text-slate-900 dark:hover:text-slate-100"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-          العودة للمحادثات
-        </Link>
+            <polyline className="ltr:rotate-180 origin-center" points="9 18 15 12 9 6" />
+          </svg> {translate('backToConversations')} </Link>
 
         {/* Header */}
         <div className="card flex items-center gap-4 p-4">
@@ -220,7 +219,7 @@ function ChatConversation() {
             {initials}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{counterparty?.name || 'مستخدم'}</p>
+            <p className="truncate font-semibold text-slate-900 dark:text-slate-100">{counterparty?.name || translate('user')}</p>
             {listing && (
               <Link
                 to={`/listings/${listing.id}`}
@@ -244,12 +243,12 @@ function ChatConversation() {
           ref={scrollRef}
           className="mt-4 h-[60vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4"
         >
-          {nextCursor && <button onClick={loadOlder} disabled={loadingOlder} className="btn-secondary mb-4 w-full">{loadingOlder ? 'جاري التحميل...' : 'تحميل الرسائل السابقة'}</button>}
+          {nextCursor && <button onClick={loadOlder} disabled={loadingOlder} className="btn-secondary mb-4 w-full">{loadingOlder ? translate('loading') : translate('loadEarlierMessages')}</button>}
           {messages.length === 0 ? (
             <div className="flex h-full items-center justify-center text-center">
               <div>
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 text-2xl">👋</div>
-                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">ابدأ المحادثة بإرسال رسالة.</p>
+                <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{translate('sendAMessageToStartTheConversation')}</p>
               </div>
             </div>
           ) : (
@@ -273,7 +272,7 @@ function ChatConversation() {
               }
             }}
             rows={2}
-            placeholder="اكتب رسالتك..."
+            placeholder={translate('writeYourMessage')}
             className="input-base resize-none"
             disabled={sending}
           />
@@ -281,9 +280,7 @@ function ChatConversation() {
             type="submit"
             disabled={sending || !input.trim()}
             className="btn-brand shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            إرسال
-          </button>
+          > {translate('send')} </button>
         </form>
       </div>
     </div>
@@ -291,6 +288,7 @@ function ChatConversation() {
 }
 
 export default function ChatPage() {
+
   const { id } = useParams();
   return <ChatConversation key={id} />;
 }

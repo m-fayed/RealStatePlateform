@@ -1,8 +1,11 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { AuthContext } from './auth';
 import { authService } from '../services';
 
 export const AuthProvider = ({ children }) => {
+  const { t: translate } = useLanguage();
   const [user, setUser] = useState(() => {
     try {
       const stored = localStorage.getItem('user');
@@ -15,7 +18,7 @@ export const AuthProvider = ({ children }) => {
     () => !!localStorage.getItem('token')
   );
   const [loading, setLoading] = useState(() => !!localStorage.getItem('token'));
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useFeedbackState();
   const refreshVersion = useRef(0);
 
   const login = useCallback((userData, token) => {
@@ -26,7 +29,7 @@ export const AuthProvider = ({ children }) => {
     setIsAuthenticated(true);
     setLoading(false);
     setAuthError('');
-  }, []);
+  }, [setAuthError]);
 
   const logout = useCallback(() => {
     refreshVersion.current += 1;
@@ -59,12 +62,12 @@ export const AuthProvider = ({ children }) => {
     } catch (error) {
       if (version !== refreshVersion.current) return null;
       if ([401, 403].includes(error.response?.status)) logout();
-      else setAuthError('تعذّر تحديث الحساب. يرجى المحاولة مرة أخرى.');
+      else setAuthError(translate('couldNotRefreshYourAccountPleaseTry'));
       return null;
     } finally {
       if (version === refreshVersion.current) setLoading(false);
     }
-  }, [logout, updateUser]);
+  }, [logout, updateUser, translate, setAuthError]);
 
   useEffect(() => {
     const refresh = () => { void refreshUser(); };

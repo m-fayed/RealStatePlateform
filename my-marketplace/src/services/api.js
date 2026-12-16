@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getLanguage } from '../i18n/language';
 
 const apiClient = axios.create({
   baseURL: import.meta.env.VITE_API_URL || (typeof window === 'undefined' || ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) ? 'http://localhost:5002/api' : '/api'),
@@ -9,6 +10,7 @@ const apiClient = axios.create({
 
 // Add JWT token to requests if available
 apiClient.interceptors.request.use((config) => {
+  config.headers['Accept-Language'] = getLanguage();
   const token = localStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

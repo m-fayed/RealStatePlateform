@@ -60,7 +60,7 @@ async function main() {
         broker = await tx.user.create({
           data: {
             id: DEMO_BROKER_ID,
-            name: 'مكتب عقاري التجريبي',
+            name: 'Aqari Demo Agency',
             phone: DEMO_BROKER_PHONE,
             password: await bcrypt.hash(createDemoAccounts ? DEMO_PASSWORD : randomBytes(32).toString('hex'), 10),
             ...(createDemoAccounts && { listingCredits: 10 }),
@@ -77,7 +77,7 @@ async function main() {
       await tx.user.create({
         data: {
           id: DEMO_PENDING_BROKER_ID,
-          name: 'مسوق عقاري تجريبي قيد المراجعة',
+          name: 'Demo Broker Awaiting Review',
           phone: DEMO_PENDING_BROKER_PHONE,
           password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
           role: 'broker',
@@ -90,27 +90,27 @@ async function main() {
         data: [
           {
             id: DEMO_LISTING_IDS[0],
-            title: 'شقة للبيع في التجمع الخامس',
+            title: 'Apartment for sale in Fifth Settlement',
             propertyType: 'apartment', offerType: 'sale', price: 4500000,
-            city: 'القاهرة', area: 'التجمع الخامس', sizeSqm: 160, rooms: 3, floor: 2,
+            city: 'القاهرة', area: 'Fifth Settlement', sizeSqm: 160, rooms: 3, floor: 2,
             images: JSON.stringify(['/demo/tagamo3-living.jpg', '/demo/tagamo3-bedroom.jpg']),
-            description: 'إعلان تجريبي لشقة واسعة بثلاث غرف بالقرب من الخدمات في التجمع الخامس.',
+            description: 'Demo listing: a spacious three-bedroom apartment close to amenities in Fifth Settlement.',
           },
           {
             id: DEMO_LISTING_IDS[1],
-            title: 'شقة للإيجار في سموحة',
+            title: 'Apartment for rent in Smouha',
             propertyType: 'apartment', offerType: 'rent', price: 18000,
-            city: 'الإسكندرية', area: 'سموحة', sizeSqm: 120, rooms: 2, floor: 4,
+            city: 'الإسكندرية', area: 'Smouha', sizeSqm: 120, rooms: 2, floor: 4,
             images: JSON.stringify(['/demo/smouha-living.jpg', '/demo/smouha-kitchen.jpg']),
-            description: 'إعلان تجريبي لشقة بغرفتين في سموحة، بسعر إيجار شهري.',
+            description: 'Demo listing: a two-bedroom apartment in Smouha, offered at a monthly rent.',
           },
           {
             id: DEMO_LISTING_IDS[2],
-            title: 'فيلا للبيع في الشيخ زايد',
+            title: 'Villa for sale in Sheikh Zayed',
             propertyType: 'villa', offerType: 'sale', price: 12500000,
-            city: 'الجيزة', area: 'الشيخ زايد', sizeSqm: 300, rooms: 5,
+            city: 'الجيزة', area: 'Sheikh Zayed', sizeSqm: 300, rooms: 5,
             images: JSON.stringify(['/demo/zayed-villa.jpg', '/demo/zayed-terrace.jpg']),
-            description: 'إعلان تجريبي لفيلا بخمس غرف وحديقة خاصة في الشيخ زايد.',
+            description: 'Demo listing: a five-bedroom villa with a private garden in Sheikh Zayed.',
           },
         ].map((listing, index) => ({
           ...listing,
@@ -125,17 +125,17 @@ async function main() {
         data: {
           id: DEMO_PENDING_LISTING_ID,
           brokerId: broker.id,
-          title: 'شقة تجريبية جديدة بانتظار المراجعة',
+          title: 'New demo apartment awaiting review',
           propertyType: 'apartment',
           offerType: 'sale',
           price: 3200000,
           city: 'القاهرة',
-          area: 'مدينة نصر',
+          area: 'Nasr City',
           sizeSqm: 135,
           rooms: 3,
           images: JSON.stringify(['/demo/tagamo3-living.jpg']),
           adLicenseNo: 'DEMO-4',
-          description: 'إعلان تجريبي جديد بانتظار مراجعة الإدارة قبل ظهوره للزوار.',
+          description: 'A new demo listing awaiting team review before publication.',
           status: 'active',
           moderationStatus: 'pending',
           approvedAt: null,
@@ -146,7 +146,7 @@ async function main() {
         await tx.user.create({
           data: {
             id: DEMO_SEEKER_ID,
-            name: 'باحث عقاري تجريبي',
+            name: 'Demo Property Seeker',
             phone: '+200000000002',
             password: await bcrypt.hash(DEMO_PASSWORD, 10),
             role: 'seeker',
@@ -163,8 +163,8 @@ async function main() {
             brokerId: broker.id,
             createdAt: questionAt,
             messages: { create: [
-              { id: DEMO_QUESTION_ID, senderId: DEMO_SEEKER_ID, body: 'هل الشقة متاحة للمعاينة هذا الأسبوع؟', createdAt: questionAt, readAt: null },
-              { id: DEMO_REPLY_ID, senderId: broker.id, body: 'نعم، الشقة متاحة. ما اليوم المناسب لك للمعاينة؟', createdAt: replyAt, readAt: null },
+              { id: DEMO_QUESTION_ID, senderId: DEMO_SEEKER_ID, body: 'Is the apartment available for a viewing this week?', createdAt: questionAt, readAt: null },
+              { id: DEMO_REPLY_ID, senderId: broker.id, body: 'Yes, the apartment is available. Which day would suit you for a viewing?', createdAt: replyAt, readAt: null },
             ] },
           },
         });

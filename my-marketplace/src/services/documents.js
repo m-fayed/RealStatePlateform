@@ -1,3 +1,4 @@
+import { translate } from '../i18n/language.js';
 import apiClient from './api';
 
 export async function downloadPrivateDocument(value) {
@@ -17,6 +18,6 @@ export async function downloadPrivateDocument(value) {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
   } catch {
-    alert('تعذّر تحميل المستند. يجب تسجيل الدخول بحساب المالك أو الإدارة.');
+    alert(translate('couldNotLoadDocumentLogInAs'));
   }
 }

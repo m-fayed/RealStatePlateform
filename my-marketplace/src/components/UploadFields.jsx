@@ -1,3 +1,7 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { translate } from '../i18n/language';
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useRef, useState } from 'react';
 import { uploadsService } from '../services';
 import {
@@ -8,18 +12,19 @@ import {
 } from '../constants/uploads';
 
 function formatBytes(bytes) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024) return translate('bytes', { p0: bytes });
+  if (bytes < 1024 * 1024) return translate('kilobytes', { p0: Math.round(bytes / 1024) });
+  return translate('megabytes', { p0: Math.round(bytes / (1024 * 1024) * 10) / 10 });
 }
 
 // Single-file upload button for the broker license (image or PDF).
 // Uploads immediately on selection; onUpload(url) fires once with the
 // stored file's URL so the parent form can submit it with registration.
 export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
+  const { t: translate } = useLanguage();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
+  const [uploadError, setUploadError] = useFeedbackState();
   const [fileName, setFileName] = useState('');
 
   const pickFile = async (e) => {
@@ -29,11 +34,11 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
 
     setUploadError('');
     if (!ACCEPTED_LICENSE_TYPES.includes(file.type)) {
-      setUploadError('الملف غير مدعوم — المسموح: صور أو PDF فقط');
+      setUploadError(translate('unsupportedFileOnlyImagesOrPdfAre'));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setUploadError(`حجم الملف كبير جداً (${formatBytes(file.size)}) — الحد الأقصى 5 ميجابايت`);
+      setUploadError(translate('fileIsTooLargeCountMaximumSize', { p0: formatBytes(file.size) }));
       return;
     }
 
@@ -46,7 +51,7 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
         onTokenChange(res.data.upload_token);
       }
     } catch (err) {
-      setUploadError(err.response?.data?.message || 'فشل رفع الملف — حاول مرة أخرى');
+      setUploadError(err.response?.data?.message || translate('uploadFailedTryAgain'));
     } finally {
       setUploading(false);
     }
@@ -54,7 +59,7 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
 
   return (
     <div>
-      <label className="label-base">صورة رخصة التسويق *</label>
+      <label className="label-base">{translate('brokerLicenseImage')}</label>
       <input
         ref={inputRef}
         type="file"
@@ -76,15 +81,13 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
       >
         {uploading ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-            جاري رفع الرخصة...
-          </>
+            <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> {translate('uploadingLicense')} </>
         ) : value ? (
           <>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
               <polyline points="20 6 9 17 4 12" />
             </svg>
-            {fileName ? `تم الرفع: ${fileName}` : 'تم رفع الرخصة'}
+            {fileName ? translate('uploadedCount', { p0: fileName }) : translate('licenseUploaded')}
           </>
         ) : (
           <>
@@ -92,13 +95,11 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="17 8 12 3 7 8" />
               <line x1="12" y1="3" x2="12" y2="15" />
-            </svg>
-            ارفع صورة أو ملف PDF للرخصة
-          </>
+            </svg> {translate('uploadALicenseImageOrPdf')} </>
         )}
       </button>
 
-      <p className="form-hint">صورة واضحة لرخصة التسويق (JPG / PNG / WebP / GIF / PDF) — حتى 5 ميجابايت. ستتم مراجعتها من الإدارة.</p>
+      <p className="form-hint">{translate('aClearBrokerLicenseJpgPngWebp')}</p>
 
       {(uploadError || error) && (
         <p className="mt-1.5 text-sm text-red-600 dark:text-red-300">{uploadError || error}</p>
@@ -111,9 +112,10 @@ export function LicenseUploadField({ value, onChange, onTokenChange, error }) {
 // PDF). Mirrors LicenseUploadField but is optional and clearable. onChange(url)
 // fires with the stored URL (or '' when cleared).
 export function ReceiptUploadField({ value, onChange }) {
+  const { t: translate } = useLanguage();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
+  const [uploadError, setUploadError] = useFeedbackState();
   const [fileName, setFileName] = useState('');
 
   const pickFile = async (e) => {
@@ -123,11 +125,11 @@ export function ReceiptUploadField({ value, onChange }) {
 
     setUploadError('');
     if (!ACCEPTED_LICENSE_TYPES.includes(file.type)) {
-      setUploadError('الملف غير مدعوم — المسموح: صور أو PDF فقط');
+      setUploadError(translate('unsupportedFileOnlyImagesOrPdfAre'));
       return;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setUploadError(`حجم الملف كبير جداً (${formatBytes(file.size)}) — الحد الأقصى 5 ميجابايت`);
+      setUploadError(translate('fileIsTooLargeCountMaximumSize', { p0: formatBytes(file.size) }));
       return;
     }
 
@@ -139,7 +141,7 @@ export function ReceiptUploadField({ value, onChange }) {
         onChange(res.data.url);
       }
     } catch (err) {
-      setUploadError(err.response?.data?.message || 'فشل رفع الملف — حاول مرة أخرى');
+      setUploadError(err.response?.data?.message || translate('uploadFailedTryAgain'));
     } finally {
       setUploading(false);
     }
@@ -153,8 +155,7 @@ export function ReceiptUploadField({ value, onChange }) {
 
   return (
     <div>
-      <label className="label-base">
-        إيصال التحويل <span className="font-normal text-slate-400">(اختياري)</span>
+      <label className="label-base"> {translate('transferReceipt')} <span className="font-normal text-slate-400">{translate('optional')}</span>
       </label>
       <input
         ref={inputRef}
@@ -178,15 +179,13 @@ export function ReceiptUploadField({ value, onChange }) {
         >
           {uploading ? (
             <>
-              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-              جاري رفع الإيصال...
-            </>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" /> {translate('uploadingReceipt')} </>
           ) : value ? (
             <>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              {fileName ? `تم الرفع: ${fileName}` : 'تم رفع الإيصال'}
+              {fileName ? translate('uploadedCount', { p0: fileName }) : translate('receiptUploaded')}
             </>
           ) : (
             <>
@@ -194,9 +193,7 @@ export function ReceiptUploadField({ value, onChange }) {
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="17 8 12 3 7 8" />
                 <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
-              ارفع صورة التحويل (اختياري)
-            </>
+              </svg> {translate('uploadTransferReceiptOptional')} </>
           )}
         </button>
         {value && !uploading && (
@@ -204,7 +201,7 @@ export function ReceiptUploadField({ value, onChange }) {
             type="button"
             onClick={clear}
             className="rounded-xl p-2 text-slate-400 transition hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-red-600 dark:hover:text-red-300"
-            title="إزالة الإيصال"
+            title={translate('removeReceipt')}
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -214,7 +211,7 @@ export function ReceiptUploadField({ value, onChange }) {
         )}
       </div>
 
-      <p className="form-hint">صورة واضحة لإشعار التحويل (JPG / PNG / WebP / GIF / PDF) — حتى 5 ميجابايت. تساعد الإدارة على التحقق أسرع.</p>
+      <p className="form-hint">{translate('aClearTransferReceiptJpgPngWebp')}</p>
 
       {uploadError && <p className="mt-1.5 text-sm text-red-600 dark:text-red-300">{uploadError}</p>}
     </div>
@@ -223,9 +220,10 @@ export function ReceiptUploadField({ value, onChange }) {
 // Uploads happen eagerly per selection; uploaded URLs accumulate in the
 // parent's form state (onUrlsChange receives the full URL array).
 export function ImageDropzone({ urls, onUrlsChange }) {
+  const { t: translate } = useLanguage();
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
+  const [uploadError, setUploadError] = useFeedbackState();
 
   const uploadFiles = async (fileList) => {
     const files = Array.from(fileList || []);
@@ -233,24 +231,24 @@ export function ImageDropzone({ urls, onUrlsChange }) {
 
     const remaining = MAX_IMAGES - urls.length;
     if (remaining <= 0) {
-      setUploadError(`الحد الأقصى ${MAX_IMAGES} صور`);
+      setUploadError(translate('maximumCountPhotos', { p0: MAX_IMAGES }));
       return;
     }
 
     const invalidType = files.find((f) => !ACCEPTED_IMAGE_TYPES.includes(f.type));
     if (invalidType) {
-      setUploadError(`"${invalidType.name}" ليس صورة — المسموح: JPG / PNG / WebP / GIF`);
+      setUploadError(translate('countIsNotAnImageAllowedJpg', { p0: invalidType.name }));
       return;
     }
     const tooBig = files.find((f) => f.size > MAX_IMAGE_BYTES);
     if (tooBig) {
-      setUploadError(`"${tooBig.name}" أكبر من 5 ميجابايت`);
+      setUploadError(translate('countExceeds5Mb', { p0: tooBig.name }));
       return;
     }
 
     const batch = files.slice(0, remaining);
     if (files.length > batch.length) {
-      setUploadError(`تم تجاهل ${files.length - batch.length} صورة — الحد الأقصى ${MAX_IMAGES} صور`);
+      setUploadError(translate('skippedCountPhotosMaximumCountPhotos', { p0: files.length - batch.length, p1: MAX_IMAGES }));
     } else {
       setUploadError('');
     }
@@ -262,7 +260,7 @@ export function ImageDropzone({ urls, onUrlsChange }) {
         onUrlsChange([...urls, ...res.data.urls]);
       }
     } catch (err) {
-      setUploadError(err.response?.data?.message || 'فشل رفع الصور — حاول مرة أخرى');
+      setUploadError(err.response?.data?.message || translate('photoUploadFailedTryAgain'));
     } finally {
       setUploading(false);
     }
@@ -318,7 +316,7 @@ export function ImageDropzone({ urls, onUrlsChange }) {
         {uploading ? (
           <>
             <span className="h-6 w-6 animate-spin rounded-full border-2 border-brand-600 border-t-transparent" />
-            <p className="text-sm font-medium text-brand-700 dark:text-brand-300">جاري رفع الصور...</p>
+            <p className="text-sm font-medium text-brand-700 dark:text-brand-300">{translate('uploadingPhotos')}</p>
           </>
         ) : (
           <>
@@ -327,10 +325,9 @@ export function ImageDropzone({ urls, onUrlsChange }) {
               <circle cx="8.5" cy="8.5" r="1.5" />
               <polyline points="21 15 16 10 5 21" />
             </svg>
-            <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-              اسحب الصور هنا أو <span className="text-brand-700 dark:text-brand-300 underline">اختر من جهازك</span>
+            <p className="text-sm font-medium text-slate-700 dark:text-slate-200"> {translate('dragPhotosHereOr')} <span className="text-brand-700 dark:text-brand-300 underline">{translate('chooseFromYourDevice')}</span>
             </p>
-            <p className="text-xs text-slate-500 dark:text-slate-400">JPG / PNG / WebP / GIF — حتى 5 ميجابايت للصورة — حتى {MAX_IMAGES} صور</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{translate('jpgPngWebpGifUpTo5')} {formatNumber(MAX_IMAGES)} {translate('photos166')}</p>
           </>
         )}
       </div>
@@ -340,23 +337,21 @@ export function ImageDropzone({ urls, onUrlsChange }) {
       {urls.length > 0 && (
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between">
-            <p className="form-hint">{urls.length} / {MAX_IMAGES} صور</p>
+            <p className="form-hint">{formatNumber(urls.length)} / {formatNumber(MAX_IMAGES)} {translate('photos166')}</p>
           </div>
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
             {urls.map((url, i) => (
               <div key={url} className="group relative overflow-hidden rounded-lg ring-1 ring-slate-200 dark:ring-slate-700">
-                <img src={url} alt={`صورة ${i + 1}`} className="aspect-square w-full object-cover" />
+                <img src={url} alt={translate('photoCount', { p0: i + 1 })} className="aspect-square w-full object-cover" />
                 {i === 0 && (
-                  <span className="absolute right-1 top-1 rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                    الغلاف
-                  </span>
+                  <span className="absolute start-1 top-1 rounded-md bg-brand-600 px-1.5 py-0.5 text-[10px] font-bold text-white"> {translate('cover')} </span>
                 )}
                 <div className="absolute inset-0 flex items-center justify-center gap-1 bg-slate-900/60 opacity-0 transition group-hover:opacity-100">
                   {i > 0 && (
                     <button
                       type="button"
                       onClick={() => makeFirst(i)}
-                      title="اجعلها الغلاف"
+                      title={translate('setAsCover')}
                       className="rounded-md bg-white/90 dark:bg-slate-900/90 p-1.5 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-900"
                     >
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -367,7 +362,7 @@ export function ImageDropzone({ urls, onUrlsChange }) {
                   <button
                     type="button"
                     onClick={() => removeImage(i)}
-                    title="حذف الصورة"
+                    title={translate('deletePhoto')}
                     className="rounded-md bg-white/90 dark:bg-slate-900/90 p-1.5 text-red-600 dark:text-red-300 hover:bg-white dark:hover:bg-slate-900"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

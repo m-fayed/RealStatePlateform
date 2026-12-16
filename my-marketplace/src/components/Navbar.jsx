@@ -1,8 +1,11 @@
+import { formatNumber } from '../utils/formatters';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
 import ThemeToggle from './ThemeToggle';
+import LanguageToggle from './LanguageToggle';
 import { adminService, chatService, listingsService } from '../services';
 
 const LISTINGS_PATH = '/';
@@ -24,6 +27,8 @@ function sumCounts(counts) {
 }
 
 function NavbarLinkLabel({ label, count, countLabel }) {
+  const { t: translate } = useLanguage();
+
   return (
     <span className="relative inline-block">
       {label}
@@ -33,7 +38,7 @@ function NavbarLinkLabel({ label, count, countLabel }) {
           aria-label={countLabel}
           className="absolute -top-1 start-full ms-0.5 text-xs font-bold leading-none text-red-600 dark:text-red-300"
         >
-          <bdi dir="ltr">{count > 99 ? '99+' : count}</bdi>
+          <bdi>{count > 99 ? translate('badgeOverflow', { p0: 99 }) : formatNumber(count)}</bdi>
         </span>
       )}
     </span>
@@ -41,6 +46,7 @@ function NavbarLinkLabel({ label, count, countLabel }) {
 }
 
 export default function Navbar() {
+  const { t: translate } = useLanguage();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -137,13 +143,13 @@ export default function Navbar() {
   const pendingCount = pendingAdminRequests?.userId === userId ? (pendingAdminRequests?.count ?? 0) : 0;
   const unreadCount = unreadMessages?.userId === userId ? (unreadMessages?.count ?? 0) : 0;
   const adminLinkLabel = (
-    <NavbarLinkLabel label="الإدارة" count={pendingCount} countLabel={`يوجد ${pendingCount} طلب إداري معلّق`} />
+    <NavbarLinkLabel label={translate('admin')} count={pendingCount} countLabel={translate('countPendingAdminRequests', { p0: pendingCount })} />
   );
   const inboxLinkLabel = (
-    <NavbarLinkLabel label="محادثاتي" count={unreadCount} countLabel={`عدد الرسائل غير المقروءة: ${unreadCount}`} />
+    <NavbarLinkLabel label={translate('myConversations')} count={unreadCount} countLabel={translate('unreadMessagesCount', { p0: unreadCount })} />
   );
   const listingsLinkLabel = (
-    <NavbarLinkLabel label="الإعلانات" count={onListingsPage ? 0 : newListingsCount} countLabel={`عدد الإعلانات الجديدة: ${newListingsCount}`} />
+    <NavbarLinkLabel label={translate('listings')} count={onListingsPage ? 0 : newListingsCount} countLabel={translate('newListingsCount', { p0: newListingsCount })} />
   );
 
   const openLogoutDialog = () => {
@@ -159,10 +165,10 @@ export default function Navbar() {
   };
 
   const roleLabel = (role) =>
-    role === 'broker' ? 'مسوق عقاري' : role === 'admin' ? 'إدارة' : 'باحث';
+    role === 'broker' ? translate('propertyBroker') : role === 'admin' ? translate('administration') : translate('propertySeeker');
 
   const initials = (name) =>
-    (name || '؟')
+    (name || translate('unknownInitial'))
       .trim()
       .split(/\s+/)
       .slice(0, 2)
@@ -195,7 +201,7 @@ export default function Navbar() {
               <path d="M10 21v-6h4v6" />
             </svg>
           </span>
-          <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
+          <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">{translate('aqari')}</span>
         </Link>
 
         {/* Desktop nav links */}
@@ -206,8 +212,8 @@ export default function Navbar() {
           )}
           {user?.role === 'broker' && (
             <>
-              <Link to="/dashboard" className={navLinkClass('/dashboard')}>لوحة التحكم</Link>
-              <Link to="/credits" className={navLinkClass('/credits')}>شراء رصيد</Link>
+              <Link to="/dashboard" className={navLinkClass('/dashboard')}>{translate('dashboard')}</Link>
+              <Link to="/credits" className={navLinkClass('/credits')}>{translate('buyCredits')}</Link>
             </>
           )}
           {isAdmin && (
@@ -218,30 +224,27 @@ export default function Navbar() {
         {/* Right cluster */}
         <div className="flex items-center gap-2">
           <ThemeToggle theme={theme} onToggle={toggleTheme} className="hidden md:inline-flex" />
+          <LanguageToggle className="hidden md:inline-flex" />
           {isAuthenticated ? (
             <div className="hidden items-center gap-3 md:flex">
               {user?.role === 'broker' && (
-                <Link to="/dashboard" className="btn-brand btn-sm">
-                  + إعلان جديد
-                </Link>
+                <Link to="/dashboard" className="btn-brand btn-sm"> {translate('newListing')} </Link>
               )}
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-950 px-3 py-1.5 ring-1 ring-slate-200 dark:ring-slate-700">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white">
                   {initials(user?.name)}
                 </div>
-                <div className="hidden text-right leading-tight lg:block">
+                <div className="hidden text-start leading-tight lg:block">
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{user?.name}</p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">{roleLabel(user?.role)}</p>
                 </div>
               </div>
-              <button onClick={openLogoutDialog} className="btn-ghost btn-sm" title="تسجيل الخروج">
-                خروج
-              </button>
+              <button onClick={openLogoutDialog} className="btn-ghost btn-sm" title={translate('logOut')}> {translate('logOut131')} </button>
             </div>
           ) : (
             <div className="hidden items-center gap-2 md:flex">
-              <Link to="/auth" className="btn-ghost btn-sm">دخول</Link>
-              <Link to="/auth" className="btn-primary btn-sm">إنشاء حساب</Link>
+              <Link to="/auth" className="btn-ghost btn-sm">{translate('logIn')}</Link>
+              <Link to="/auth" className="btn-primary btn-sm">{translate('createAccount')}</Link>
             </div>
           )}
 
@@ -249,7 +252,7 @@ export default function Navbar() {
           <button
             onClick={() => setMobileOpen((v) => !v)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 md:hidden"
-            aria-label="القائمة"
+            aria-label={translate('menu')}
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               {mobileOpen ? (
@@ -274,6 +277,7 @@ export default function Navbar() {
         <div className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 md:hidden">
           <div className="page-container space-y-1 py-3">
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
+            <LanguageToggle />
             <Link to={LISTINGS_PATH} className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950">
               {listingsLinkLabel}
             </Link>
@@ -283,16 +287,12 @@ export default function Navbar() {
               </Link>
             )}
             {user?.role === 'broker' && (
-              <Link to="/credits" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950">
-                شراء رصيد
-              </Link>
+              <Link to="/credits" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950"> {translate('buyCredits')} </Link>
             )}
             {isAuthenticated ? (
               <>
                 {user?.role === 'broker' && (
-                  <Link to="/dashboard" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950">
-                    لوحة التحكم
-                  </Link>
+                  <Link to="/dashboard" className="block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950"> {translate('dashboard')} </Link>
                 )}
                 {isAdmin && (
                   <Link to="/admin" className="relative block rounded-lg px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-950">
@@ -303,19 +303,17 @@ export default function Navbar() {
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-sm font-bold text-white">
                     {initials(user?.name)}
                   </div>
-                  <div className="text-right leading-tight">
+                  <div className="text-start leading-tight">
                     <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{user?.name}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{roleLabel(user?.role)}</p>
                   </div>
                 </div>
-                <button onClick={openLogoutDialog} className="btn-secondary w-full">
-                  تسجيل الخروج
-                </button>
+                <button onClick={openLogoutDialog} className="btn-secondary w-full"> {translate('logOut')} </button>
               </>
             ) : (
               <div className="flex flex-col gap-2 pt-2">
-                <Link to="/auth" className="btn-secondary w-full">تسجيل الدخول</Link>
-                <Link to="/auth" className="btn-primary w-full">إنشاء حساب</Link>
+                <Link to="/auth" className="btn-secondary w-full">{translate('logIn135')}</Link>
+                <Link to="/auth" className="btn-primary w-full">{translate('createAccount')}</Link>
               </div>
             )}
           </div>
@@ -335,14 +333,10 @@ export default function Navbar() {
           }}
         >
           <div className="card w-full max-w-sm p-6">
-            <h2 id="navbar-logout-title" className="heading-section">تسجيل الخروج</h2>
-            <p id="navbar-logout-description" className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              هل أنت متأكد أنك تريد تسجيل الخروج؟
-            </p>
+            <h2 id="navbar-logout-title" className="heading-section">{translate('logOut')}</h2>
+            <p id="navbar-logout-description" className="mt-2 text-sm text-slate-600 dark:text-slate-300"> {translate('areYouSureYouWantToLog')} </p>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button ref={cancelLogoutButton} type="button" onClick={closeLogoutDialog} className="btn-secondary">
-                إلغاء
-              </button>
+              <button ref={cancelLogoutButton} type="button" onClick={closeLogoutDialog} className="btn-secondary"> {translate('cancel')} </button>
               <button
                 type="button"
                 onClick={() => {
@@ -350,9 +344,7 @@ export default function Navbar() {
                   handleLogout();
                 }}
                 className="btn-danger"
-              >
-                تسجيل الخروج
-              </button>
+              > {translate('logOut')} </button>
             </div>
           </div>
         </dialog>

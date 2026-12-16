@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
   <head>
     <meta charset="UTF-8" />
     <script>
@@ -8,11 +8,15 @@
         try { theme = localStorage.getItem('aqari-theme'); } catch { /* Storage may be unavailable. */ }
         document.documentElement.classList.toggle('dark',
           theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches));
+        let language;
+        try { language = localStorage.getItem('aqari-lang'); } catch { /* Storage may be unavailable. */ }
+        document.documentElement.lang = language === 'ar' ? 'ar' : 'en';
+        document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr';
       })();
     </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="منصة التسويق العقاري الموثوق في مصر — مسوقون مرخصون رسمياً، إعلانات موثقة، بدون وهم" />
+    <meta name="description" content="Egypt’s property marketplace — reviewed broker accounts and property listings." />
     <meta name="theme-color" content="#0f172a" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,7 +26,7 @@
       rel="stylesheet"
     />
 
-    <title>عقاري — منصة التسويق العقاري الموثوق</title>
+    <title>Aqari — Egypt’s property marketplace</title>
   </head>
   <body>
     <div id="root"></div>

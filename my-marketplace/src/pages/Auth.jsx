@@ -1,30 +1,33 @@
+import { useFeedbackState } from '../hooks/useFeedbackState';
+import { useLanguage } from '../hooks/useLanguage';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services';
 import { LicenseUploadField } from '../components/UploadFields';
 
-const MODES = [
-  { id: 'login', label: 'تسجيل الدخول' },
-  { id: 'register-seeker', label: 'حساب باحث' },
-  { id: 'register-broker', label: 'حساب مسوق' }
-];
+const MODES = (translate) => ([
+  { id: 'login', label: translate('logIn135') },
+  { id: 'register-seeker', label: translate('seekerAccount') },
+  { id: 'register-broker', label: translate('brokerAccount') }
+]);
 
-const VALUE_PROPS = [
-  'كل مسوق على المنصة يحمل رخصة رسمية',
-  'كل إعلان مربوط برقم رخصة إعلانية',
-  'تواصل مباشر مع المسوق عبر واتساب',
-  'مراجعة يدوية من فريق الإدارة'
-];
+const VALUE_PROPS = (translate) => ([
+  translate('everyBrokerOnThePlatformHoldsAn'),
+  translate('everyListingIsLinkedToAListing'),
+  translate('contactTheBrokerDirectlyOnWhatsapp'),
+  translate('manualReviewByOurTeam')
+]);
 
 export default function Auth() {
+  const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { login } = useAuth();
 
   const [mode, setMode] = useState('login');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [error, setError] = useFeedbackState();
+  const [success, setSuccess] = useFeedbackState();
 
   const [formData, setFormData] = useState({
     phone: '',
@@ -57,7 +60,7 @@ export default function Auth() {
         navigate('/');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'بيانات الدخول غير صحيحة');
+      setError(err.response?.data?.message || translate('incorrectLoginDetails'));
     } finally {
       setLoading(false);
     }
@@ -79,7 +82,7 @@ export default function Auth() {
         navigate('/');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'تعذّر إنشاء الحساب');
+      setError(err.response?.data?.message || translate('couldNotCreateAccount'));
     } finally {
       setLoading(false);
     }
@@ -101,11 +104,11 @@ export default function Auth() {
         ad_license_no: formData.ad_license_no
       });
       if (response.data.success) {
-        setSuccess('تم استلام طلبك بنجاح! سيتم مراجعة الرخصة من قبل الإدارة وإبلاغك بالنتيجة قريباً.');
+        setSuccess(translate('yourRequestWasReceivedOurTeamWill'));
         setMode('login');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'تعذّر إنشاء حساب المسوق');
+      setError(err.response?.data?.message || translate('couldNotCreateBrokerAccount'));
     } finally {
       setLoading(false);
     }
@@ -140,21 +143,15 @@ export default function Auth() {
                 <path d="M10 21v-6h4v6" />
               </svg>
             </span>
-            <span className="text-xl font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
+            <span className="text-xl font-extrabold text-slate-900 dark:text-slate-100">{translate('aqari')}</span>
           </Link>
 
-          <h1 className="mt-10 text-balance text-4xl font-extrabold leading-[1.15] text-slate-900 dark:text-slate-100 lg:text-[2.75rem]">
-            انضمّ إلى أكبر شبكة من
-            <span className="text-brand-700 dark:text-brand-300"> المسوقين العقاريين </span>
-            في مصر.
-          </h1>
+          <h1 className="mt-10 text-balance text-4xl font-extrabold leading-[1.15] text-slate-900 dark:text-slate-100 lg:text-[2.75rem]"> {translate('joinTheLargestNetworkOf')} <span className="text-brand-700 dark:text-brand-300"> {translate('propertyBrokers')} </span> {translate('inEgypt')} </h1>
 
-          <p className="mt-5 max-w-md text-base text-slate-600 dark:text-slate-300">
-            مراجعة إدارية لحسابات المسوقين، وإعلانات تُراجَع قبل النشر، وتواصل مباشر بين الباحث والمسوق — مكان واحد لكل احتياجاتك العقارية.
-          </p>
+          <p className="mt-5 max-w-md text-base text-slate-600 dark:text-slate-300"> {translate('brokerAccountReviewsListingsReviewedBeforePublication')} </p>
 
           <ul className="mt-8 space-y-3.5">
-            {VALUE_PROPS.map((line) => (
+            {VALUE_PROPS(translate).map((line) => (
               <li key={line} className="flex items-start gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-300">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
@@ -179,13 +176,13 @@ export default function Auth() {
                     <path d="M10 21v-6h4v6" />
                   </svg>
                 </span>
-                <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">عقاري</span>
+                <span className="text-lg font-extrabold text-slate-900 dark:text-slate-100">{translate('aqari')}</span>
               </Link>
             </div>
 
             {/* Tabs */}
             <div className="segmented mb-6 grid-cols-3">
-              {MODES.map((m) => (
+              {MODES(translate).map((m) => (
                 <button
                   key={m.id}
                   onClick={() => switchMode(m.id)}
@@ -200,17 +197,17 @@ export default function Auth() {
             <div className="mb-6">
               <h2 className="heading-page">
                 {mode === 'login'
-                  ? 'مرحباً بعودتك'
+                  ? translate('welcomeBack')
                   : mode === 'register-seeker'
-                  ? 'إنشاء حساب باحث'
-                  : 'إنشاء حساب مسوق'}
+                  ? translate('createASeekerAccount')
+                  : translate('createABrokerAccount')}
               </h2>
               <p className="mt-1.5 text-meta">
                 {mode === 'login'
-                  ? 'سجّل دخولك للمتابعة وعرض إعلاناتك.'
+                  ? translate('logInToContinueAndViewYour')
                   : mode === 'register-seeker'
-                  ? 'سجّل ببيانات بسيطة وتواصل مع المسوقين فوراً.'
-                  : 'سجّل برخصتك الرسمية لتبدأ نشر الإعلانات.'}
+                  ? translate('signUpWithAFewDetailsAnd')
+                  : translate('registerWithYourOfficialLicenseToStart')}
               </p>
             </div>
 
@@ -237,34 +234,29 @@ export default function Auth() {
             {mode === 'login' && (
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="label-base">رقم الموبايل</label>
-                  <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="+201234567890" required className="input-base" />
+                  <label className="label-base">{translate('mobileNumber')}</label>
+                  <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder={translate('examplePhone')} required className="input-base" />
                 </div>
                 <div>
-                  <label className="label-base">كلمة المرور</label>
-                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder="••••••••" required className="input-base" />
+                  <label className="label-base">{translate('password')}</label>
+                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder={translate('examplePassword')} required className="input-base" />
                 </div>
                 <button type="submit" disabled={loading} className="btn-brand btn-lg w-full">
-                  {loading ? 'جاري الدخول...' : 'تسجيل الدخول'}
+                  {loading ? translate('loggingIn') : translate('logIn135')}
                 </button>
-                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-                  لا تملك حساب؟{' '}
-                  <button type="button" onClick={() => switchMode('register-seeker')} className="font-semibold text-brand-700 dark:text-brand-300 hover:underline">
-                    أنشئ حساباً جديداً
-                  </button>
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400"> {translate('dontHaveAnAccount')}{' '}
+                  <button type="button" onClick={() => switchMode('register-seeker')} className="font-semibold text-brand-700 dark:text-brand-300 hover:underline"> {translate('createANewAccount')} </button>
                 </p>
               </form>
             )}
 
             {mode === 'login' && import.meta.env.VITE_DEMO_MODE === 'true' && (
               <section className="mt-5 rounded-xl bg-slate-50 dark:bg-slate-950 p-4 ring-1 ring-inset ring-slate-200 dark:ring-slate-700">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">جرّب المنصة بحساب جاهز</h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  هذه نسخة تجريبية. الحسابات التي تسجّلها بنفسك مؤقتة وقد تختفي. اختر حساباً لملء البيانات ثم اضغط على «تسجيل الدخول».
-                </p>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">{translate('tryTheMarketplaceWithADemoAccount')}</h3>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300"> {translate('thisIsADemoAccountsYouRegister')} </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000002')}>تجربة حساب الباحث</button>
-                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000000')}>تجربة حساب المسوق</button>
+                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000002')}>{translate('trySeekerAccount')}</button>
+                  <button type="button" className="btn-secondary" onClick={() => fillDemoLogin('+200000000000')}>{translate('tryBrokerAccount')}</button>
                 </div>
               </section>
             )}
@@ -272,49 +264,47 @@ export default function Auth() {
             {mode === 'register-seeker' && (
               <form onSubmit={handleRegisterSeeker} className="space-y-4">
                 <div>
-                  <label className="label-base">الاسم</label>
-                  <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder="أحمد محمد" required className="input-base" />
+                  <label className="label-base">{translate('name')}</label>
+                  <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder={translate('ahmedMohamed')} required className="input-base" />
                 </div>
                 <div>
-                  <label className="label-base">رقم الموبايل</label>
-                  <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="+201234567890" required className="input-base" />
+                  <label className="label-base">{translate('mobileNumber')}</label>
+                  <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder={translate('examplePhone')} required className="input-base" />
                 </div>
                 <div>
-                  <label className="label-base">البريد الإلكتروني <span className="font-normal text-slate-400">(اختياري)</span></label>
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="example@gmail.com" className="input-base" />
+                  <label className="label-base">{translate('email')} <span className="font-normal text-slate-400">{translate('optional')}</span></label>
+                  <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder={translate('exampleEmail')} className="input-base" />
                 </div>
                 <div>
-                  <label className="label-base">كلمة المرور</label>
-                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder="••••••••" minLength={8} maxLength={72} required className="input-base" />
+                  <label className="label-base">{translate('password')}</label>
+                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder={translate('examplePassword')} minLength={8} maxLength={72} required className="input-base" />
                 </div>
                 <button type="submit" disabled={loading} className="btn-brand btn-lg w-full">
-                  {loading ? 'جاري التسجيل...' : 'إنشاء الحساب'}
+                  {loading ? translate('registering') : translate('createAccount275')}
                 </button>
               </form>
             )}
 
             {mode === 'register-broker' && (
               <form onSubmit={handleRegisterBroker} className="space-y-4">
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-950 p-3 text-xs text-amber-800 dark:text-amber-300 ring-1 ring-inset ring-amber-200 dark:ring-amber-800">
-                  حساب المسوق يحتاج موافقة الإدارة بعد التسجيل والتحقق من الرخصة.
-                </div>
+                <div className="rounded-xl bg-amber-50 dark:bg-amber-950 p-3 text-xs text-amber-800 dark:text-amber-300 ring-1 ring-inset ring-amber-200 dark:ring-amber-800"> {translate('brokerAccountsRequireApprovalAfterRegistrationAnd')} </div>
                 <div>
-                  <label className="label-base">الاسم</label>
-                  <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder="محمد أحمد" required className="input-base" />
+                  <label className="label-base">{translate('name')}</label>
+                  <input type="text" name="name" value={formData.name} onChange={handleChange} placeholder={translate('mohamedAhmed')} required className="input-base" />
                 </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="label-base">رقم الموبايل</label>
-                    <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder="+201234567890" required className="input-base" />
+                    <label className="label-base">{translate('mobileNumber')}</label>
+                    <input type="tel" name="phone" value={formData.phone} onChange={handleChange} placeholder={translate('examplePhone')} required className="input-base" />
                   </div>
                   <div>
-                    <label className="label-base">البريد الإلكتروني</label>
-                    <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="broker@example.com" required className="input-base" />
+                    <label className="label-base">{translate('email')}</label>
+                    <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder={translate('exampleBrokerEmail')} required className="input-base" />
                   </div>
                 </div>
                 <div>
-                  <label className="label-base">كلمة المرور</label>
-                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder="••••••••" minLength={8} maxLength={72} required className="input-base" />
+                  <label className="label-base">{translate('password')}</label>
+                  <input type="password" name="password" value={formData.password} onChange={handleChange} placeholder={translate('examplePassword')} minLength={8} maxLength={72} required className="input-base" />
                 </div>
                 <LicenseUploadField
                   value={formData.license_image_url}
@@ -322,19 +312,17 @@ export default function Auth() {
                   onTokenChange={(token) => setFormData((prev) => ({ ...prev, license_upload_token: token }))}
                 />
                 <div>
-                  <label className="label-base">رقم رخصة الإعلان</label>
-                  <input type="text" name="ad_license_no" value={formData.ad_license_no} onChange={handleChange} placeholder="LIC-2024-001" required className="input-base" />
+                  <label className="label-base">{translate('listingLicenseNumber')}</label>
+                  <input type="text" name="ad_license_no" value={formData.ad_license_no} onChange={handleChange} placeholder={translate('exampleLicense')} required className="input-base" />
                 </div>
                 <button type="submit" disabled={loading} className="btn-brand btn-lg w-full">
-                  {loading ? 'جاري التسجيل...' : 'تقديم الطلب'}
+                  {loading ? translate('registering') : translate('submitRequest')}
                 </button>
               </form>
             )}
           </div>
 
-          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400">
-            بإنشائك حساباً فأنت توافق على شروط الاستخدام وسياسة الخصوصية.
-          </p>
+          <p className="mt-4 text-center text-xs text-slate-500 dark:text-slate-400"> {translate('byCreatingAnAccountYouAgreeTo')} </p>
         </div>
       </div>
     </div>

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test tests/smoke.test.js",
+    "test": "node --test --test-concurrency=1 tests/smoke.test.js tests/language.test.js",
     "preview": "vite preview"
   },
   "engines": { "node": ">=22.14.0" },
