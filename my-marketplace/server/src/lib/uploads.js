@@ -7,10 +7,12 @@ import multer from 'multer';
 import { fileURLToPath } from 'node:url';
 import prisma from './prisma.js';
 import { parseImages } from './serializers.js';
+import { cloudinaryConfig, cloudinaryStorage } from './cloudinary.js';
 
 export const UPLOADS_DIR = path.resolve(process.env.UPLOADS_DIR || fileURLToPath(new URL('../../uploads/', import.meta.url)));
 export const PUBLIC_UPLOADS_DIR = path.join(UPLOADS_DIR, 'public');
 export const PRIVATE_UPLOADS_DIR = path.join(UPLOADS_DIR, 'private');
+export const CLOUDINARY_UPLOADS_DIR = path.join(UPLOADS_DIR, 'cloudinary');
 export const IMAGE_TYPES = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
 export const DOC_TYPES = { 'application/pdf': '.pdf' };
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
@@ -36,6 +38,9 @@ export const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fil
 export function storeUploads(kind) {
   return async (req, _res, next) => {
     const written = [];
+    const remote = [];
+    const config = kind === 'images' ? cloudinaryConfig() : null;
+    const storage = config ? cloudinaryStorage(config) : null;
     try {
       const files = req.files || (req.file ? [req.file] : []);
       const allowed = kind === 'images' ? IMAGE_TYPES : { ...IMAGE_TYPES, ...DOC_TYPES };
@@ -47,6 +52,21 @@ export function storeUploads(kind) {
         }
         file.mimetype = type;
         file.filename = `${Date.now()}-${crypto.randomBytes(16).toString('hex')}${allowed[type]}`;
+      }
+      if (storage) {
+        await mkdir(CLOUDINARY_UPLOADS_DIR, { recursive: true });
+        for (const file of files) {
+          const publicId = `marketplace/${path.parse(file.filename).name}`;
+          const journal = path.join(CLOUDINARY_UPLOADS_DIR, `${file.filename}.json`);
+          const metadata = { publicId, cloudName: config.cloudName, url: null };
+          // Journal before sending so interrupted/uncertain uploads can be cleaned later.
+          await writeFile(journal, JSON.stringify(metadata), { flag: 'wx' });
+          remote.push({ publicId, journal });
+          file.secureUrl = await storage.upload(file, publicId);
+          await writeFile(journal, JSON.stringify({ ...metadata, url: file.secureUrl }));
+          delete file.buffer;
+        }
+        return next();
       }
       const directory = kind === 'images' ? PUBLIC_UPLOADS_DIR : PRIVATE_UPLOADS_DIR;
       await mkdir(directory, { recursive: true });
@@ -66,6 +86,10 @@ export function storeUploads(kind) {
       next();
     } catch (error) {
       await Promise.all(written.map((file) => unlink(file).catch(() => {})));
+      await Promise.all(remote.map(async ({ publicId, journal }) => {
+        try { await storage.destroy(publicId); await unlink(journal); }
+        catch { /* Keep the journal for a later cleanup retry. */ }
+      }));
       next(error);
     }
   };
@@ -153,6 +177,7 @@ async function referencedFiles() {
   return {
     documents: new Set([...users.map((user) => user.licenseImageUrl), ...transactions.map((tx) => tx.receiptUrl)].map(uploadFilename).filter(Boolean)),
     photos: new Set(listings.flatMap((listing) => parseImages(listing.images)).map(uploadFilename).filter(Boolean)),
+    photoUrls: new Set(listings.flatMap((listing) => parseImages(listing.images))),
   };
 }
 
@@ -189,6 +214,35 @@ export async function cleanupOrphanUploads(now = Date.now()) {
       } finally {
         if (lock) { await lock.close(); await unlink(`${target}.lock`); }
       }
+    }
+  }
+  await cleanupCloudinaryUploads(now);
+}
+
+async function cleanupCloudinaryUploads(now) {
+  const config = cloudinaryConfig();
+  if (!config) return;
+  let entries;
+  try { entries = await readdir(CLOUDINARY_UPLOADS_DIR, { withFileTypes: true }); }
+  catch (error) { if (error.code === 'ENOENT') return; throw error; }
+  const storage = cloudinaryStorage(config);
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+    const journal = path.join(CLOUDINARY_UPLOADS_DIR, entry.name);
+    let lock;
+    try {
+      if (now - (await stat(journal)).mtimeMs < ORPHAN_MAX_AGE_MS) continue;
+      lock = await open(`${journal}.lock`, 'wx');
+      const metadata = JSON.parse(await readFile(journal, 'utf8'));
+      if (metadata.cloudName !== config.cloudName) continue;
+      const references = await referencedFiles();
+      if (references.photoUrls.has(metadata.url)) continue;
+      await storage.destroy(metadata.publicId);
+      await unlink(journal);
+    } catch (error) {
+      if (!['ENOENT', 'EEXIST'].includes(error.code)) throw error;
+    } finally {
+      if (lock) { await lock.close(); await unlink(`${journal}.lock`); }
     }
   }
 }

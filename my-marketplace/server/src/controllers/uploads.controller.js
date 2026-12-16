@@ -31,7 +31,7 @@ export function uploadListingImages(req, res, next) {
     }
     return res.status(201).json({
       success: true,
-      urls: req.files.map((f) => fileUrl(req, f.filename)),
+      urls: req.files.map((f) => f.secureUrl || fileUrl(req, f.filename)),
     });
   } catch (err) {
     return next(err);

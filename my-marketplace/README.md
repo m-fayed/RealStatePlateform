@@ -69,6 +69,36 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | `INSTAPAY_ACCOUNT` | Optional InstaPay account identifier for manual transfers; set in hosting environment settings, never in code |
 | `NODE_ENV`, `ENABLE_MOCK_PAYMENTS` | Mock payments require exactly `development` and `true` together |
 | `UPLOADS_DIR` | Optional absolute persistent upload directory; default `server/uploads` |
+| `CLOUDINARY_CLOUD_NAME` | Optional server-only Cloudinary cloud name; listing photos use Cloudinary only when all three Cloudinary variables are set |
+| `CLOUDINARY_API_KEY` | Optional server-only Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Optional server-only Cloudinary API secret; never commit or expose it through `VITE_` variables |
+
+Local disk remains the default. To enable Cloudinary for new listing photos, get
+the cloud name, API key and API secret from **Cloudinary Console → Settings → API
+Keys** and set all three variables in the server's private hosting environment.
+If any value is missing or empty, uploads use the existing disk storage. With all
+three set, validated photos are uploaded through signed HTTPS requests using Node
+built-ins; the returned `secure_url` is passed through to the listing's stored
+image URLs. A configured Cloudinary failure returns an error rather than silently
+switching to disk. No SDK or new dependency is required.
+
+**Payment receipts and broker licenses always stay on private local disk**, even
+when Cloudinary is configured. Their local ownership metadata, one-time license
+claim and authenticated owner/admin downloads are preserved. Keep `UPLOADS_DIR`
+on durable storage for these documents. Existing local image URLs and bundled
+`/demo/` photos continue working unchanged; enabling Cloudinary does not migrate
+existing files.
+
+Signatures, extensions and Multer file/count/size limits are checked before any
+remote upload. Failed batches attempt to delete completed and uncertain remote
+uploads. Cleanup journals under `UPLOADS_DIR/cloudinary` contain public asset IDs,
+cloud names and URLs, never API credentials. Existing cleanup scheduling also
+removes unreferenced Cloudinary photos after the 24-hour grace period, rechecking
+database references before deletion. Cleanup skips journals for a different cloud
+or when configuration is incomplete, and retains failed deletion records for a
+later retry. Preserve these journals on durable storage: losing them (for example
+on Vercel instance recycling) prevents automatic cleanup of those remote orphans.
+Database lookup failures abort cleanup without deleting assets.
 
 Admin passwords must have 12–72 characters, uppercase/lowercase, a digit and a
 symbol; placeholder passwords are rejected. Account registration requires 8–72
@@ -148,7 +178,8 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 
 `src/pages` → `src/services` (Axios/Bearer JWT) → `server/src/routes` → middleware
 and controllers → Prisma → PostgreSQL. Serializers translate database camelCase to
-API snake_case. Files live on disk, while their URLs are stored in PostgreSQL.
+API snake_case. Files live on disk by default; optional Cloudinary stores new
+listing photos. Their URLs are stored in PostgreSQL. Documents remain private on disk.
 
 ```text
 realEstate/
@@ -264,13 +295,14 @@ For the buttons to appear, set `VITE_DEMO_MODE=true` before building the fronten
 
 **Free-tier limits:** PostgreSQL data is shared across instances and survives
 function recycling. Neon may suspend idle compute, adding connection latency.
-Uploads still live in `/tmp/uploads` on Vercel: they are ephemeral, can disappear
+Local uploads live in `/tmp/uploads` on Vercel: they are ephemeral, can disappear
 when an instance is recycled, and are not shared across instances. Database rows
 may therefore reference missing uploaded files. Bundled demo photos remain
 available as static assets. There is no hourly cleanup job in the function;
 orphan cleanup runs during initialization. Vercel duration and payload limits
-still apply. Durable uploads need a separate storage project; this migration
-does not change the uploads implementation.
+still apply. Optional Cloudinary makes new listing photos durable; private
+licenses/receipts still require a host with durable local storage. Cloudinary
+cleanup journals in `/tmp/uploads/cloudinary` are also ephemeral on Vercel.
 
 ## Deployment limits
 
