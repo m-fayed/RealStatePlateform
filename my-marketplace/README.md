@@ -54,8 +54,8 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | Variable | Purpose/default |
 | --- | --- |
 | `VITE_API_URL` | Frontend API URL: `http://localhost:5002/api` |
-| `DEMO_MODE` | Server seed flag for shared visitor accounts on a fresh demo database. Defaults to off. |
-| `VITE_DEMO_MODE` | Frontend build flag for the demo login buttons. Defaults to off. |
+| `DEMO_MODE` | Server flag for shared demo accounts and instant demo payments. Only the exact value `true` enables it; keep it off in real production. |
+| `VITE_DEMO_MODE` | Frontend build flag for demo login buttons and the demo payment option. Must be exactly `true` alongside server `DEMO_MODE=true` for demo payments. |
 | `PORT` | API listener: `5002` |
 | `DATABASE_URL` | Required PostgreSQL application URL; use Neon's pooled endpoint with TLS |
 | `DIRECT_URL` | Required direct PostgreSQL endpoint for Prisma migration tooling, with TLS |
@@ -69,25 +69,24 @@ overwrite an existing configuration. Set a long random `JWT_SECRET` on the serve
 | `INSTAPAY_ACCOUNT` | Optional InstaPay account identifier for manual transfers; set in hosting environment settings, never in code |
 | `NODE_ENV`, `ENABLE_MOCK_PAYMENTS` | Mock payments require exactly `development` and `true` together |
 | `UPLOADS_DIR` | Optional absolute persistent upload directory; default `server/uploads` |
-| `CLOUDINARY_CLOUD_NAME` | Optional server-only Cloudinary cloud name; listing photos use Cloudinary only when all three Cloudinary variables are set |
+| `CLOUDINARY_CLOUD_NAME` | Optional server-only Cloudinary cloud name; new listing photos and private documents use Cloudinary only when all three Cloudinary variables are set |
 | `CLOUDINARY_API_KEY` | Optional server-only Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Optional server-only Cloudinary API secret; never commit or expose it through `VITE_` variables |
 
-Local disk remains the default. To enable Cloudinary for new listing photos, get
-the cloud name, API key and API secret from **Cloudinary Console → Settings → API
-Keys** and set all three variables in the server's private hosting environment.
-If any value is missing or empty, uploads use the existing disk storage. With all
-three set, validated photos are uploaded through signed HTTPS requests using Node
-built-ins; the returned `secure_url` is passed through to the listing's stored
-image URLs. A configured Cloudinary failure returns an error rather than silently
-switching to disk. No SDK or new dependency is required.
+Local disk is the fallback when Cloudinary is not fully configured. To enable
+Cloudinary for new listing photos and private broker licenses/payment receipts,
+get the cloud name, API key and API secret from **Cloudinary Console → Settings →
+API Keys** and set all three variables in the server's private hosting environment.
+With all three set, validated listing photos use Cloudinary HTTPS URLs and private
+documents use authenticated Cloudinary storage. Private document downloads still
+go through the API and remain limited to the owning broker or an admin; Cloudinary
+assets are not exposed as public document URLs. If any value is missing or empty,
+new uploads use local disk. A configured Cloudinary failure returns an error rather
+than silently switching to disk. No SDK or new dependency is required.
 
-**Payment receipts and broker licenses always stay on private local disk**, even
-when Cloudinary is configured. Their local ownership metadata, one-time license
-claim and authenticated owner/admin downloads are preserved. Keep `UPLOADS_DIR`
-on durable storage for these documents. Existing local image URLs and bundled
-`/demo/` photos continue working unchanged; enabling Cloudinary does not migrate
-existing files.
+Existing local image URLs and bundled `/demo/` photos continue working unchanged;
+enabling Cloudinary does not migrate existing files. Keep `UPLOADS_DIR` on durable
+storage when using local-disk fallback for licenses and receipts.
 
 Signatures, extensions and Multer file/count/size limits are checked before any
 remote upload. Failed batches attempt to delete completed and uncertain remote
@@ -156,12 +155,17 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
   This public endpoint returns `{ success: true, count }` for active listings from
   active brokers approved strictly after `since`. Missing or invalid timestamps return HTTP 400.
 - Seeker registration; broker license upload and admin registration review.
+- Approved brokers receive 3 free welcome credits exactly once. Newly approved
+  brokers receive the grant on approval; existing approved brokers receive it on
+  login/account refresh if they have not already received it.
 - Broker listing creation/editing/deletion, active/sold/rented status controls.
 - Separate listing moderation: pending/approved/rejected/hidden. Edits require
   review again; hidden listings cannot be republished by changing their sale status.
 - Admin broker suspension/restoration, listing review and credit-request review.
 - Credits: creation costs one; boosts consume configured credits atomically with
   the listing write. Insufficient funds return HTTP 402 without overspending.
+- Mobile layout uses a compact home hero and a collapsible listings filter; desktop
+  layout and filter behavior remain unchanged.
 - Manual Vodafone Cash and InstaPay requests are available when their account
   values are configured in hosting environment settings, never in code. Brokers
   transfer the package amount, submit the sender identifier and optional receipt,
@@ -178,24 +182,21 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 
 `src/pages` → `src/services` (Axios/Bearer JWT) → `server/src/routes` → middleware
 and controllers → Prisma → PostgreSQL. Serializers translate database camelCase to
-API snake_case. Files live on disk by default; optional Cloudinary stores new
-listing photos. Their URLs are stored in PostgreSQL. Documents remain private on disk.
+API snake_case. Files use local disk unless all Cloudinary settings are configured;
+then new listing photos and private documents use Cloudinary. Private documents
+are delivered only through authenticated, owner/admin-checked API routes.
 
 ```text
-realEstate/
-  .github/workflows/ci.yml
-  API_DOCUMENTATION.md
-  DATABASE_SCHEMA.md
-  my-marketplace/
-    src/                    React pages, components, auth context, API services
-    tests/                  React render and production-build smoke tests
-    eslint.config.js        Browser/React source and Node tooling scopes
-    server/
-      src/                  Express routes, middleware, controllers and tests
-      prisma/               PostgreSQL schema, migrations and explicit admin seed
-      uploads/public/       Public photos
-      uploads/private/      Protected documents and ownership metadata
-      eslint.config.js      Node-only rules
+my-marketplace/
+  src/                    React pages, components, auth context, API services
+  tests/                  React render and production-build smoke tests
+  eslint.config.js        Browser/React source and Node tooling scopes
+  server/
+    src/                  Express routes, middleware, controllers and tests
+    prisma/               PostgreSQL schema, migrations and explicit admin seed
+    uploads/public/       Public photos (runtime directory)
+    uploads/private/      Protected documents (runtime directory)
+    eslint.config.js      Node-only rules
 ```
 
 ## Release checks
@@ -232,7 +233,14 @@ requests. Passing local tests does not mean the hosted workflow has already run.
 1. Import the Git repository into one free Vercel project. Set Root Directory to
    `my-marketplace`, framework preset to **Vite**, Node.js version to **22.x**,
    build command to `npm run build`, and output directory to `dist`.
-2. Set the Vercel environment variables `DATABASE_URL` (Neon pooled endpoint),
+2. These steps configure an isolated demo instance, not a real production site.
+   `DEMO_MODE=true` enables demo accounts during seed and the server-side instant
+   demo-payment endpoint. `VITE_DEMO_MODE=true` before building shows demo login
+   controls and the demo payment option; the frontend flag alone does not enable
+   payment processing. Instant demo payments require both flags to be exactly
+   `true`. For real production, keep `DEMO_MODE=false` and `VITE_DEMO_MODE=false`
+   (or unset) so demo accounts and payments stay disabled.
+   Set the Vercel environment variables `DATABASE_URL` (Neon pooled endpoint),
    `DIRECT_URL` (Neon direct endpoint),
    `NODE_ENV=production`, `ENABLE_MOCK_PAYMENTS=false`, `DEMO_MODE=true`,
    `VITE_DEMO_MODE=true`, `JWT_SECRET`,
@@ -300,8 +308,9 @@ when an instance is recycled, and are not shared across instances. Database rows
 may therefore reference missing uploaded files. Bundled demo photos remain
 available as static assets. There is no hourly cleanup job in the function;
 orphan cleanup runs during initialization. Vercel duration and payload limits
-still apply. Optional Cloudinary makes new listing photos durable; private
-licenses/receipts still require a host with durable local storage. Cloudinary
+still apply. When all Cloudinary variables are configured, new listing photos and
+private licenses/receipts use Cloudinary. Without that complete configuration,
+private documents fall back to local disk and need durable host storage. Cloudinary
 cleanup journals in `/tmp/uploads/cloudinary` are also ephemeral on Vercel.
 
 ## Deployment limits
@@ -339,5 +348,6 @@ Before a public deployment, review session storage (`localStorage`), token
 revocation/recovery, central error sanitization, monitoring, backups, file scanning,
 real payment integration, legal pages and browser/accessibility coverage.
 
-See [API reference](../API_DOCUMENTATION.md), [database schema](../DATABASE_SCHEMA.md),
-[security configuration](server/SECURITY.md) and [workflow behavior](server/WORKFLOWS.md).
+See [security configuration](server/SECURITY.md) and
+[workflow behavior](server/WORKFLOWS.md). The Prisma schema and migrations are in
+`server/prisma/`.
