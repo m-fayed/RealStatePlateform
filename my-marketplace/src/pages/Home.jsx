@@ -102,28 +102,31 @@ export default function Home() {
       <section className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-brand-900 to-brand-800">
         <div
           aria-hidden
-          className="absolute inset-0 opacity-[0.07]"
+          className="absolute inset-0 hidden opacity-[0.07] sm:block"
           style={{
             backgroundImage:
               'radial-gradient(circle at 20% 20%, white 1px, transparent 1px), radial-gradient(circle at 80% 60%, white 1px, transparent 1px)',
             backgroundSize: '40px 40px, 60px 60px'
           }}
         />
-        <div className="page-container relative py-16 sm:py-20 lg:py-24">
+        <div className="page-container relative py-8 sm:py-20 lg:py-24">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90 ring-1 ring-inset ring-white/20 backdrop-blur">
+            <span className="hidden items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white/90 ring-1 ring-inset ring-white/20 backdrop-blur sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> {translate('brokerAccountsReviewedListingsReviewedBeforePublication')} </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-medium text-white/90 ring-1 ring-inset ring-white/20 sm:hidden">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> {translate('reviewedMarketplace')}
+            </span>
 
-            <h1 className="heading-hero mt-5 text-balance text-white"> {translate('yourNewProperty')} <br />
+            <h1 className="heading-hero mt-3 text-3xl leading-tight text-balance text-white sm:mt-5 sm:text-5xl sm:leading-[1.1] lg:text-6xl"> {translate('yourNewProperty')} <br />
               <span className="bg-gradient-to-l from-brand-200 to-white bg-clip-text text-transparent"> {translate('isAClickAway')} </span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base text-white/80 sm:text-lg"> {translate('aPropertyMarketplaceThatReviewsBrokerAccounts')} </p>
+            <p className="mt-3 max-w-xl text-sm text-white/80 sm:mt-5 sm:text-lg"> {translate('aPropertyMarketplaceThatReviewsBrokerAccounts')} </p>
 
             {/* Search bar */}
             <form
               onSubmit={handleSearchSubmit}
-              className="mt-8 flex flex-col gap-2 rounded-2xl bg-white dark:bg-slate-900 p-2 shadow-2xl ring-1 ring-white/20 sm:flex-row sm:items-center"
+              className="mt-4 flex flex-col gap-2 rounded-2xl bg-white dark:bg-slate-900 p-2 shadow-2xl ring-1 ring-white/20 sm:mt-8 sm:flex-row sm:items-center"
             >
               <div className="flex flex-1 items-center gap-2 rounded-xl px-3 sm:py-1">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-slate-400">
@@ -153,7 +156,7 @@ export default function Home() {
             </form>
 
             {/* Quick property type chips */}
-            <div className="mt-6 -mb-2 flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <div className="mt-3 -mb-2 flex gap-2 overflow-x-auto pb-2 scrollbar-hide sm:mt-6">
               {QUICK_TYPES(translate).map((t) => {
                 const active = filters.property_type === t.value;
                 return (
@@ -177,7 +180,7 @@ export default function Home() {
       </section>
 
       {/* Trust strip */}
-      <section className="border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+      <section className="hidden border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 sm:block">
         <div className="page-container grid grid-cols-2 gap-4 py-6 sm:grid-cols-4">
           {TRUST_ITEMS(translate).map((s) => (
             <div key={s.label} className="flex items-center gap-3">
@@ -194,8 +197,8 @@ export default function Home() {
       </section>
 
       {/* Listings */}
-      <section className="page-container page-section">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_1fr]">
+      <section className="page-container py-6 sm:py-12">
+        <div className="grid grid-cols-1 gap-4 sm:gap-8 lg:grid-cols-[280px_1fr]">
           {/* Filters */}
           <aside>
             <FilterPanel filters={filters} setFilters={setFilters} />
@@ -215,13 +218,13 @@ export default function Home() {
             </header>
 
             {loading ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                 {Array.from({ length: 6 }).map((_, i) => (
                   <CardSkeleton key={i} />
                 ))}
               </div>
             ) : listings.length > 0 ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
                 {listings.map((listing) => (
                   <ListingCard
                     key={listing.id}

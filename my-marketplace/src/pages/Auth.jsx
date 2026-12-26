@@ -121,7 +121,7 @@ export default function Auth() {
   };
 
   return (
-    <div className="relative isolate min-h-[calc(100vh-4rem)] overflow-hidden">
+    <div className="relative isolate min-h-0 overflow-hidden lg:min-h-[calc(100vh-4rem)]">
       <div className="absolute inset-0 -z-10 bg-gradient-to-br from-slate-50 dark:from-slate-950 via-white dark:via-slate-900 to-brand-50 dark:to-slate-950" />
       <div
         aria-hidden
@@ -132,7 +132,7 @@ export default function Auth() {
         }}
       />
 
-      <div className="page-container grid min-h-[calc(100vh-4rem)] items-center gap-12 py-12 lg:grid-cols-2">
+      <div className="page-container grid min-h-0 items-start gap-6 py-6 sm:gap-12 sm:py-12 lg:min-h-[calc(100vh-4rem)] lg:grid-cols-2 lg:items-center">
         {/* Marketing copy */}
         <div className="hidden lg:block">
           <Link to="/" className="inline-flex items-center gap-2">
@@ -166,8 +166,8 @@ export default function Auth() {
 
         {/* Form */}
         <div className="mx-auto w-full max-w-md">
-          <div className="card p-6 sm:p-8">
-            <div className="mb-6 lg:hidden">
+          <div className="card p-4 sm:p-8">
+            <div className="mb-4 sm:mb-6 lg:hidden">
               <Link to="/" className="flex items-center gap-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-800 text-white">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">

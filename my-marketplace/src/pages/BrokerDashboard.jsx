@@ -99,7 +99,7 @@ export default function BrokerDashboard() {
   const activeCount = listings.filter((l) => l.is_active !== false).length;
 
   return (
-    <div className="page-container page-section">
+    <div className="page-container py-6 sm:py-12">
       {error && <p role="alert" className="mb-4 text-red-700 dark:text-red-300">{error}</p>}
       {/* Header */}
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -117,7 +117,7 @@ export default function BrokerDashboard() {
       </div>
 
       {/* Listing credits */}
-      <div className="mt-6 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:flex-row sm:items-center">
+      <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:mt-6 sm:flex-row sm:items-center sm:gap-3">
         <div className="flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -139,7 +139,7 @@ export default function BrokerDashboard() {
       </div>
 
       {/* Stats */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4">
         <StatCard
           label={translate('totalListings')}
           value={listings.length}
@@ -177,7 +177,7 @@ export default function BrokerDashboard() {
       </div>
 
       {(showCreateForm || editingListing) && (
-        <div className="mt-8">
+        <div className="mt-5 sm:mt-8">
           <CreateListingForm
             key={editingListing?.id || 'new'}
             listing={editingListing}
@@ -188,20 +188,20 @@ export default function BrokerDashboard() {
       )}
 
       {/* Listings */}
-      <section className="mt-10">
+      <section className="mt-6 sm:mt-10">
         <header className="mb-5 flex items-end justify-between gap-4">
           <h2 className="heading-section">{translate('myListings')}</h2>
           {listings.length > 0 && <span className="text-meta">{formatNumber(listings.length)} {translate('listing')}</span>}
         </header>
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
               <div key={i} className="skeleton h-80 rounded-2xl" />
             ))}
           </div>
         ) : listings.length > 0 ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {listings.map((listing) => (
               <div key={listing.id} className="group relative">
                 <ListingCard

@@ -4,6 +4,7 @@ import { AuthContext } from '../src/context/auth';
 import Auth from '../src/pages/Auth';
 import CreateListingForm from '../src/components/CreateListingForm';
 import ListingCard from '../src/components/ListingCard';
+import FilterPanel from '../src/components/FilterPanel';
 import ProtectedRoute from '../src/components/ProtectedRoute';
 import { LanguageProvider } from '../src/context/LanguageContext';
 
@@ -13,6 +14,8 @@ export function renderScreen(screen, auth = {}) {
     auth: <Auth />,
     edit: <CreateListingForm listing={listing} onCancel={() => {}} onSuccess={() => {}} />,
     card: <ListingCard listing={listing} onClick={() => {}} />,
+    filters: <FilterPanel filters={{ city: '', property_type: '', offer_type: '', min_price: '', max_price: '', sort: 'newest', q: '' }} setFilters={() => {}} />,
+    activeFilters: <FilterPanel filters={{ city: 'القاهرة', property_type: 'villa', offer_type: '', min_price: '', max_price: '', sort: 'newest', q: '' }} setFilters={() => {}} />,
     protected: <ProtectedRoute requiredRole="broker"><p>Protected broker content</p></ProtectedRoute>,
   };
   return renderToStaticMarkup(<LanguageProvider><MemoryRouter><AuthContext.Provider value={{ isAuthenticated: false, user: null, loading: false, ...auth }}>{screens[screen]}</AuthContext.Provider></MemoryRouter></LanguageProvider>);

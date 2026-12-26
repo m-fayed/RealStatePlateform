@@ -2,6 +2,7 @@ import { formatNumber } from '../utils/formatters';
 import { cityLabel } from '../i18n/language';
 import { useLanguage } from '../hooks/useLanguage';
 import { CITIES } from '../constants/api';
+import { useState } from 'react';
 
 const PROPERTY_TYPES = (translate) => ([
   { value: '', label: translate('all') },
@@ -21,6 +22,7 @@ const OFFER_TYPES = (translate) => ([
 
 export default function FilterPanel({ filters, setFilters }) {
   const { t: translate } = useLanguage();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const handleFilterChange = (key, value) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
   };
@@ -47,8 +49,28 @@ export default function FilterPanel({ filters, setFilters }) {
   ].filter(Boolean).length;
 
   return (
-    <div className="card-padded sticky-top">
-      <div className="mb-5 flex items-center justify-between">
+    <div className="card-padded sticky-top p-3 sm:p-5 lg:p-6">
+      <button
+        type="button"
+        aria-expanded={mobileOpen}
+        aria-controls="listing-filter-fields"
+        onClick={() => setMobileOpen((open) => !open)}
+        className="btn-secondary min-h-10 w-full justify-between px-3 py-2 lg:hidden"
+      >
+        <span className="inline-flex items-center gap-2">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 7h16M7 12h10m-7 5h4" />
+          </svg>
+          {translate('filters')}
+          {activeCount > 0 && <span className="badge-brand">{formatNumber(activeCount)}</span>}
+        </span>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${mobileOpen ? 'rotate-180' : ''}`}>
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div id="listing-filter-fields" className={`${mobileOpen ? 'mt-4 block' : 'hidden'} lg:mt-0 lg:block`}>
+      <div className="mb-3 hidden items-center justify-between lg:mb-5 lg:flex">
         <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{translate('filters')}</h2>
         {activeCount > 0 && (
           <span className="badge-brand">{formatNumber(activeCount)} {translate('active')}</span>
@@ -56,7 +78,7 @@ export default function FilterPanel({ filters, setFilters }) {
       </div>
 
       {/* Offer type — segmented control */}
-      <div className="mb-5">
+      <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('offerType75')}</label>
         <div className="segmented grid-cols-3">
           {OFFER_TYPES(translate).map((o) => {
@@ -74,7 +96,7 @@ export default function FilterPanel({ filters, setFilters }) {
         </div>
       </div>
 
-      <div className="mb-5">
+      <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('city76')}</label>
         <select
           value={filters.city}
@@ -88,7 +110,7 @@ export default function FilterPanel({ filters, setFilters }) {
         </select>
       </div>
 
-      <div className="mb-5">
+      <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('propertyType78')}</label>
         <select
           value={filters.property_type}
@@ -101,7 +123,7 @@ export default function FilterPanel({ filters, setFilters }) {
         </select>
       </div>
 
-      <div className="mb-5">
+      <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('priceRange')} <span className="font-normal text-slate-400">{translate('egp')}</span></label>
         <div className="grid grid-cols-2 gap-2">
           <input
@@ -123,7 +145,7 @@ export default function FilterPanel({ filters, setFilters }) {
         </div>
       </div>
 
-      <div className="mb-6">
+      <div className="mb-4 lg:mb-6">
         <label className="label-base">{translate('sortBy')}</label>
         <select
           value={filters.sort}
@@ -137,6 +159,7 @@ export default function FilterPanel({ filters, setFilters }) {
       </div>
 
       <button onClick={handleReset} className="btn-secondary w-full"> {translate('reset')} </button>
+      </div>
     </div>
   );
 }

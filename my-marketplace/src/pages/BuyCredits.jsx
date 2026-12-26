@@ -306,7 +306,7 @@ export default function BuyCredits() {
   };
 
   return (
-    <div className="page-container page-section">
+    <div className="page-container py-6 sm:py-12">
       {/* Heading */}
       <div className="mx-auto max-w-2xl text-center">
         <span className="badge-brand">{translate('buyListingCredits')}</span>
@@ -321,7 +321,7 @@ export default function BuyCredits() {
 
       {/* Current credits */}
       {isBroker && (
-        <div className="mx-auto mt-8 flex max-w-md items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5">
+        <div className="mx-auto mt-5 flex max-w-md items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:mt-8 sm:p-5">
           <div>
             <p className="eyebrow">{translate('yourCurrentCredits')}</p>
             <p className="mt-1 text-2xl font-extrabold text-slate-900 dark:text-slate-100">
@@ -356,7 +356,7 @@ export default function BuyCredits() {
       )}
 
       {/* Package cards */}
-      <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:mt-10 sm:gap-6 md:grid-cols-3">
         {PACKAGES(translate).map((pkg) => (
           <div
             key={pkg.id}
@@ -419,7 +419,7 @@ export default function BuyCredits() {
 
       {/* Transaction history */}
       {isBroker && (
-        <div className="mx-auto mt-14 max-w-3xl">
+        <div className="mx-auto mt-8 max-w-3xl sm:mt-14">
           <header className="mb-4 flex items-end justify-between gap-4">
             <h2 className="heading-section">{translate('creditPurchaseHistory')}</h2>
             {transactions.length > 0 && (

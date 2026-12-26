@@ -50,6 +50,29 @@ test('frontend renders authentication, listing editing and protected content', a
   } finally { await server.close(); }
 });
 
+test('mobile filters render collapsed with an active-filter count', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    for (const [language, label] of [['en', 'Filters'], ['ar', 'الفلاتر']]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      const collapsed = renderScreen('filters');
+      assert.match(collapsed, /aria-expanded="false"/);
+      assert.match(collapsed, /id="listing-filter-fields" class="hidden lg:mt-0 lg:block"/);
+      assert.ok(collapsed.includes(label));
+
+      const active = renderScreen('activeFilters');
+      assert.match(active, /aria-expanded="false"/);
+      assert.match(active, /aria-controls="listing-filter-fields"[\s\S]*?<span class="badge-brand">[^<]+<\/span>/);
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
+});
+
 test('demo login buttons are visible only with the frontend demo flag enabled', async () => {
   for (const flag of ['true', 'false']) {
     const server = await createServer({
