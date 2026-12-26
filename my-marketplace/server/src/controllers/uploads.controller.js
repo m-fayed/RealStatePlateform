@@ -14,6 +14,7 @@ import { fileUrl } from '../lib/uploads.js';
 // err passed to the global error handler. Normalize them into clean 400s
 // with the same { success:false } shape the rest of the API uses.
 export function uploadErrorHandler(err, _req, res, _next) {
+  if (err?.status === 502) return res.status(502).json({ success: false, message: err.message });
   if (err && (err.code?.startsWith('LIMIT_') || err.status === 400)) {
     return res.status(400).json({ success: false, message: err.message });
   }

@@ -31,6 +31,16 @@ export function detectFileType(buffer) {
 
 function badUpload(message) { return Object.assign(new Error(message), { status: 400 }); }
 
+// Only server-generated document names map to authenticated raw assets. Legacy
+// filenames continue to resolve on disk even after Cloudinary is configured.
+const remoteName = /^cld-(license|receipt)-[a-f0-9]{32}\.(?:jpg|png|gif|webp|pdf)$/;
+function documentId(filename) { return `marketplace/documents/${filename}`; }
+function documentStorage() {
+  const config = cloudinaryConfig();
+  if (!config) throw Object.assign(new Error('Private document storage unavailable'), { status: 503 });
+  return cloudinaryStorage(config);
+}
+
 // Bounded memory storage: validate all file signatures before writing to disk.
 export const uploadImage = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMAGE_MAX_BYTES, files: MAX_LISTING_IMAGES, fields: 0, parts: MAX_LISTING_IMAGES + 1 } });
 export const uploadDoc = multer({ storage: multer.memoryStorage(), limits: { fileSize: DOC_MAX_BYTES, files: 1, fields: 0, parts: 2 } });
@@ -39,7 +49,7 @@ export function storeUploads(kind) {
   return async (req, _res, next) => {
     const written = [];
     const remote = [];
-    const config = kind === 'images' ? cloudinaryConfig() : null;
+    const config = cloudinaryConfig();
     const storage = config ? cloudinaryStorage(config) : null;
     try {
       const files = req.files || (req.file ? [req.file] : []);
@@ -51,7 +61,17 @@ export function storeUploads(kind) {
           throw badUpload('File content or extension is not allowed');
         }
         file.mimetype = type;
-        file.filename = `${Date.now()}-${crypto.randomBytes(16).toString('hex')}${allowed[type]}`;
+        const prefix = storage && kind !== 'images' ? `cld-${kind}` : Date.now();
+        file.filename = `${prefix}-${crypto.randomBytes(16).toString('hex')}${allowed[type]}`;
+      }
+      if (storage && kind !== 'images') {
+        for (const file of files) {
+          if (kind === 'license') file.uploadToken = crypto.randomBytes(32).toString('hex');
+          const context = kind === 'license' ? `claim_hash=${hashToken(file.uploadToken)}` : `owner_id=${req.user.id}`;
+          await storage.uploadDocument(file, documentId(file.filename), context);
+          delete file.buffer;
+        }
+        return next();
       }
       if (storage) {
         await mkdir(CLOUDINARY_UPLOADS_DIR, { recursive: true });
@@ -108,13 +128,26 @@ export function uploadFilename(value) {
 export async function claimLicense(url, token, createUser) {
   const filename = uploadFilename(url);
   if (!filename) throw badUpload('A newly uploaded license and its upload token are required');
+  const kind = remoteName.exec(filename)?.[1];
+  if (kind) {
+    const context = kind === 'license' && await documentStorage().documentContext(documentId(filename));
+    if (context?.claim_hash !== hashToken(token)) throw badUpload('Invalid or already claimed license upload');
+    // The first committed user row consumes the claim. Serialize by filename
+    // across hosts, and keep both the check and insert in the same transaction.
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${filename}, 0))`;
+      const claimed = await tx.user.findFirst({ where: { licenseImageUrl: { endsWith: `/${filename}` } }, select: { id: true } });
+      if (claimed) throw badUpload('Invalid or already claimed license upload');
+      return createUser(tx);
+    }, { isolationLevel: 'ReadCommitted' });
+  }
   const target = path.join(PRIVATE_UPLOADS_DIR, filename);
   let lock;
   try {
     lock = await open(`${target}.lock`, 'wx');
     const metadata = JSON.parse(await readFile(`${target}.json`, 'utf8'));
     if (metadata.kind !== 'license' || metadata.ownerId || metadata.tokenHash !== hashToken(token)) throw badUpload('Invalid or already claimed license upload');
-    const user = await createUser();
+    const user = await createUser(prisma);
     await writeFile(`${target}.json`, JSON.stringify({ kind: 'license', ownerId: user.id, tokenHash: null }));
     return user;
   } catch (error) {
@@ -135,6 +168,11 @@ export async function canReadDocument(filename, user) {
   if (uploadFilename(account?.licenseImageUrl) === filename) return true;
   const transactions = await prisma.transaction.findMany({ where: { brokerId: user.id }, select: { receiptUrl: true } });
   if (transactions.some((tx) => uploadFilename(tx.receiptUrl) === filename)) return true;
+  const kind = remoteName.exec(filename)?.[1];
+  if (kind) {
+    // Before a receipt is attached to a transaction, only its uploader owns it.
+    return kind === 'receipt' && (await documentStorage().documentContext(documentId(filename)))?.owner_id === user.id;
+  }
   try {
     const metadata = JSON.parse(await readFile(path.join(PRIVATE_UPLOADS_DIR, `${filename}.json`), 'utf8'));
     return metadata.ownerId === user.id;
@@ -148,6 +186,12 @@ export async function validateReceiptOwner(url, userId) {
   if (!url) return;
   const filename = uploadFilename(url);
   if (!filename) throw badUpload('Receipt must be uploaded by the signed-in broker');
+  const kind = remoteName.exec(filename)?.[1];
+  if (kind) {
+    const context = kind === 'receipt' && await documentStorage().documentContext(documentId(filename));
+    if (context?.owner_id !== userId) throw badUpload('Receipt belongs to another account');
+    return;
+  }
   try {
     const metadata = JSON.parse(await readFile(path.join(PRIVATE_UPLOADS_DIR, `${filename}.json`), 'utf8'));
     if (metadata.kind !== 'receipt' || metadata.ownerId !== userId) throw badUpload('Receipt belongs to another account');
@@ -164,6 +208,11 @@ export async function readDocument(req, res, next) {
       return res.status(403).json({ success: false, message: 'Document access denied' });
     }
     res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" });
+    if (remoteName.test(filename)) {
+      const bytes = await documentStorage().downloadDocument(documentId(filename));
+      if (!bytes) return res.status(404).json({ success: false, message: 'Document not found' });
+      return res.attachment(filename).send(bytes);
+    }
     res.download(path.join(PRIVATE_UPLOADS_DIR, filename), filename, (error) => { if (error) next(error); });
   } catch (error) { next(error); }
 }

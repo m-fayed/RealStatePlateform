@@ -102,7 +102,7 @@ export async function registerBroker(req, res, next) {
     }
 
     const hash = await bcrypt.hash(password, 10);
-    const user = await claimLicense(license_image_url, license_upload_token, () => prisma.user.create({
+    const user = await claimLicense(license_image_url, license_upload_token, (db) => db.user.create({
       data: {
         name,
         phone,

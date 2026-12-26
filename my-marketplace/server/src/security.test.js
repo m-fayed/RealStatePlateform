@@ -127,6 +127,7 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-security-'));
   const previous = {
     UPLOADS_DIR: process.env.UPLOADS_DIR,
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
     JWT_SECRET: process.env.JWT_SECRET,
     VODAFONE_CASH_WALLET: process.env.VODAFONE_CASH_WALLET,
     INSTAPAY_ACCOUNT: process.env.INSTAPAY_ACCOUNT,
@@ -138,6 +139,7 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
     database = await createTestDatabase();
     prisma = database.prisma;
     process.env.UPLOADS_DIR = path.join(directory, 'uploads');
+    delete process.env.CLOUDINARY_CLOUD_NAME; // Exercise local storage even on a configured host.
     process.env.JWT_SECRET = 'test-only-secret';
     process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
     process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
