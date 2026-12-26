@@ -122,6 +122,80 @@ test('shared API client sends the active language for JSON and multipart request
   }
 });
 
+test('private document downloads use the configured API', async (t) => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const saved = new Map();
+  function stub(name, value) {
+    saved.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  }
+  t.after(async () => {
+    for (const [name, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+    }
+    await server.close();
+  });
+
+  const origin = 'https://app.example.test';
+  const session = crypto.randomUUID();
+  const requests = [];
+  const downloads = [];
+  const alerts = [];
+  stub('window', { location: new URL(origin) });
+  stub('localStorage', { getItem: (key) => key === 'token' ? session : null });
+  stub('alert', (message) => alerts.push(message));
+  stub('document', {
+    body: { appendChild() {} },
+    createElement: () => ({ click() { downloads.push(this.download); }, remove() {} }),
+  });
+  const { default: client } = await server.ssrLoadModule('/src/services/api.js');
+  const { downloadPrivateDocument } = await server.ssrLoadModule('/src/services/documents.js');
+  client.defaults.adapter = async (config) => {
+    requests.push({
+      url: new URL(client.getUri(config), origin).href,
+      authorized: config.headers.Authorization === `Bearer ${session}`,
+      type: config.responseType,
+    });
+    return { data: new Blob(['document']), status: 200, headers: {}, config };
+  };
+  const timer = globalThis.setTimeout;
+  t.mock.method(globalThis, 'setTimeout', (fn, delay, ...args) => delay === 60000 ? fn() : timer(fn, delay, ...args));
+  const license = `cld-license-${'a'.repeat(32)}.png`;
+  const receipt = `cld-receipt-${'b'.repeat(32)}.pdf`;
+  for (const [name, base, input, filename] of [
+    ['HTTP license on an HTTPS site', '/api', `http://app.example.test/api/uploads/documents/${license}`, license],
+    ['foreign receipt origin is discarded', 'https://api.example.test/api/', `https://old.example.test/api/uploads/documents/${receipt}`, receipt],
+    ['root-relative license', '/api', `/api/uploads/documents/${license}`, license],
+    ['relative local receipt', 'http://localhost:5002/api', 'api/uploads/documents/123-abc.jpg', '123-abc.jpg'],
+  ]) {
+    await t.test(name, async () => {
+      client.defaults.baseURL = base;
+      await downloadPrivateDocument(input);
+      const url = new URL(`${base.replace(/\/$/, '')}/uploads/documents/${filename}`, origin).href;
+      assert.deepEqual(requests.splice(0), [{ url, authorized: true, type: 'blob' }]);
+      assert.deepEqual(downloads.splice(0), [filename]);
+      assert.equal(alerts.length, 0);
+    });
+  }
+
+  await t.test('invalid routes, traversal and extra segments send no request', async () => {
+    const route = '/api/uploads/documents/';
+    const invalid = [
+      '/uploads/photo.png', '/api/other/license.png', '/other' + route + license,
+      route + '../license.png', route + 'extra/../license.png', route + '%2e%2e/license.png',
+      route + 'subdir/license.png', route + 'subdir%2Flicense.png', route + 'subdir\\license.png',
+      route + 'license.svg', route + 'license.png/extra', 'ftp://old.example.test' + route + license,
+      'https://old.example.test:invalid' + route + license, 'https://old.example.test' + route + 'sub/%2e%2e/license.png',
+      route + 'license.png?redirect=1', route + 'license.png#other', '//old.example.test' + route + license,
+    ];
+    for (const input of invalid) await downloadPrivateDocument(input);
+    assert.equal(alerts.length, invalid.length);
+    assert.deepEqual(requests, []);
+    assert.deepEqual(downloads, []);
+  });
+});
+
 test('screens render both languages and preserve listing data', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
   const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
