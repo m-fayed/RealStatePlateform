@@ -43,6 +43,8 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
     });
     let listing;
     await t.test('create/edit/status preserve ownership, photos and moderation', async () => {
+      const before = (await request('GET', '/auth/me', broker)).body.user.listingCredits;
+      assert.equal(before, 8); // Five fixture credits plus the one-time welcome grant.
       const created = await request('POST', '/listings', broker, { title: 'Test property', property_type: 'apartment', offer_type: 'sale', city: 'Cairo', price: 100, images: ['https://example.com/property.png'] });
       assert.equal(created.status, 201);
       listing = created.body.listing;
@@ -59,7 +61,7 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.deepEqual(edited.body.listing.images, listing.images);
       assert.equal(edited.body.listing.floor, 0);
       assert.equal(edited.body.listing.moderation_status, 'pending');
-      assert.equal((await request('GET', '/auth/me', broker)).body.user.listingCredits, 4);
+      assert.equal((await request('GET', '/auth/me', broker)).body.user.listingCredits, before - 1);
       assert.equal((await request('PATCH', `/listings/${listing.id}/status`, other, { status: 'sold' })).status, 403);
       assert.equal((await request('PATCH', `/listings/${listing.id}/status`, broker, { status: 'rented' })).status, 400);
       assert.equal((await request('PATCH', `/listings/${listing.id}/status`, broker, { status: 'sold' })).status, 200);

@@ -31,6 +31,7 @@ export const messageTranslations = {
   'Invalid message cursor': 'مؤشر الرسالة غير صالح',
   'Transaction not found': 'عملية الشحن غير موجودة',
   'Transaction already processed': 'تمت معالجة هذه العملية بالفعل',
+  'Registration already processed': 'تمت معالجة طلب التسجيل بالفعل',
   'suspended must be a boolean': 'يجب تحديد حالة الإيقاف بقيمة صحيحة',
   'Invalid moderation action or reason': 'إجراء المراجعة أو السبب غير صالح',
   'Sender identifier is required for manual payment': 'معرّف الحساب المحوَّل منه مطلوب للدفع اليدوي',

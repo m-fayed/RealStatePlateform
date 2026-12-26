@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import prisma from '../lib/prisma.js';
+import { withWelcomeCredits } from '../lib/credits.js';
 import process from 'node:process';
 import { claimLicense, fileUrl, uploadFilename } from '../lib/uploads.js';
 
@@ -160,14 +161,19 @@ export async function login(req, res, next) {
     }
 
     const token = signToken(user);
-    return res.json({ success: true, user: publicUser(user), token });
+    return res.json({ success: true, user: publicUser(await withWelcomeCredits(prisma, user)), token });
   } catch (err) {
     next(err);
   }
 }
 
 // GET /api/auth/me — handy for the frontend to refresh user state.
-export async function me(req, res) {
-  return res.json({ success: true, user: publicUser(req.user) });
+export async function me(req, res, next) {
+  try {
+    const user = await withWelcomeCredits(prisma, req.user);
+    return res.json({ success: true, user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
 }
 

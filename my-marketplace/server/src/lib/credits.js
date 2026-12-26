@@ -4,6 +4,37 @@
 
 import process from 'node:process';
 
+const WELCOME_CREDITS = 3;
+const welcomeGrantId = (brokerId) => `broker-welcome:${brokerId}`;
+
+// The transaction primary key is the one-time marker. Only the request that
+// inserts it may increment the balance, in the same database transaction.
+export async function grantWelcomeCredits(tx, brokerId) {
+  const grant = await tx.transaction.createMany({
+    data: [{
+      id: welcomeGrantId(brokerId), brokerId, packageId: 'broker_welcome',
+      method: 'free_grant', amount: 0, credits: WELCOME_CREDITS, status: 'completed', reviewedAt: new Date(),
+    }],
+    skipDuplicates: true,
+  });
+  const where = { id: brokerId, role: 'broker', status: 'active' };
+  const select = { listingCredits: true };
+  if (!grant.count) return tx.user.findUniqueOrThrow({ where, select });
+  return tx.user.update({ where, select, data: { listingCredits: { increment: WELCOME_CREDITS } } });
+}
+
+// Existing approved brokers get the same grant on login or account refresh.
+// Read the current balance with the marker so a concurrent grant is visible.
+export async function withWelcomeCredits(db, user) {
+  if (user.role !== 'broker' || user.status !== 'active') return user;
+  const grant = await db.transaction.findUnique({
+    where: { id: welcomeGrantId(user.id) },
+    select: { broker: { select: { listingCredits: true } } },
+  });
+  const balance = grant?.broker ?? await db.$transaction((tx) => grantWelcomeCredits(tx, user.id));
+  return { ...user, ...balance };
+}
+
 export function mockPaymentsEnabled() {
   return process.env.NODE_ENV === 'development' && process.env.ENABLE_MOCK_PAYMENTS === 'true';
 }

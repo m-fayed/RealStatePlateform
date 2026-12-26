@@ -6,6 +6,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
 import { createTestDatabase } from '../test/database.js';
+import { withWelcomeCredits } from './lib/credits.js';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { validateAdminConfig, validateStartupConfig, createRateLimit } from './lib/security.js';
@@ -86,6 +87,10 @@ test('shared demo logins require demo mode and survive reseeding', async (t) => 
         const firstRun = await snapshot();
         await seed();
         assert.deepEqual(await snapshot(), firstRun);
+        const credited = await withWelcomeCredits(prisma, broker);
+        assert.equal(credited.listingCredits, 13);
+        assert.equal((await withWelcomeCredits(prisma, credited)).listingCredits, 13);
+        assert.equal(await prisma.transaction.count({ where: { brokerId: broker.id, method: 'free_grant' } }), 1);
       } finally { await database.cleanup(); }
     });
   }
@@ -181,7 +186,7 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
     let license;
     let receipt;
     let photo;
-    await t.test('license claim is one-time and all document reads require owner/admin', async () => {
+    await t.test('license claim is one-time and all document reads require owner/admin', async (t) => {
       const response = await upload('license', 'license', 'license.png', png);
       assert.equal(response.status, 201);
       license = await response.json();
@@ -190,7 +195,23 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
       const registered = await post('/api/auth/register/broker', { ...form, license_upload_token: license.upload_token });
       assert.equal(registered.status, 201);
       const user = (await registered.json()).user;
-      await prisma.user.update({ where: { id: user.id }, data: { status: 'active' } });
+      await t.test('registration starts at zero and concurrent approvals grant three credits exactly once', async () => {
+        const where = { brokerId: user.id };
+        assert.equal(user.status, 'pending');
+        assert.equal(user.listingCredits, 0);
+        assert.equal(await prisma.transaction.count({ where }), 0);
+        const approve = () => post(`/api/admin/registrations/${user.id}/approve`, {}, token(admin));
+        const results = await Promise.all([approve(), approve()]);
+        assert.equal(results.filter((r) => r.status === 200).length, 1);
+        assert.ok(results.every((r) => [200, 400, 409].includes(r.status)));
+        assert.equal((await approve()).status, 400);
+        const active = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+        assert.equal(active.status, 'active');
+        assert.equal(active.listingCredits, 3);
+        assert.deepEqual(await prisma.transaction.findMany({
+          where, select: { method: true, packageId: true, amount: true, credits: true, status: true },
+        }), [{ method: 'free_grant', packageId: 'broker_welcome', amount: 0, credits: 3, status: 'completed' }]);
+      });
       assert.equal((await post('/api/auth/register/broker', { ...form, phone: '01000000006', license_upload_token: license.upload_token })).status, 400);
       assert.equal((await fetch(license.url)).status, 401);
       assert.equal((await fetch(license.url, { headers: { Authorization: `Bearer ${token(other)}` } })).status, 403);

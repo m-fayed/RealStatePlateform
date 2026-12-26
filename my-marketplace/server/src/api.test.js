@@ -48,6 +48,7 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
     await t.test('login hashes, status checks, JWT validity and role enforcement', async () => {
       const loggedIn = await request('POST', '/auth/login', null, { phone: broker.phone, password: 'BrokerPass9!' });
       assert.equal(loggedIn.status, 200);
+      assert.equal(loggedIn.body.user.listingCredits, 3);
       assert.equal(loggedIn.body.user.password, undefined);
       const payload = jwt.verify(loggedIn.body.token, process.env.JWT_SECRET);
       assert.equal(payload.exp - payload.iat, 604800);
@@ -66,6 +67,21 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       assert.notEqual(stored.password, registration.password);
       assert.ok(await bcrypt.compare(registration.password, stored.password));
     });
+    await t.test('login backfills one welcome grant and repeated account reads keep it', async () => {
+      const history = await request('GET', '/credits/transactions', bearer(broker));
+      assert.equal(history.body.transactions.length, 1);
+      const [grant] = history.body.transactions;
+      assert.equal(grant.method, 'free_grant');
+      assert.equal(grant.package, 'broker_welcome');
+      assert.equal(grant.amount, 0);
+      assert.equal(grant.credits, 3);
+      assert.equal(grant.status, 'completed');
+      assert.equal((await request('GET', '/auth/me', bearer(broker))).body.user.listingCredits, 3);
+      assert.equal(await balance(), 3);
+      assert.equal(await prisma.transaction.count(), 1);
+    });
+    const welcomeBalance = await balance();
+    const initialTransactions = await prisma.transaction.count();
     await t.test('production rejects mock payments with no transactions or credits', async () => {
       const pricing = await request('GET', '/credits/packages', bearer(broker));
       assert.deepEqual(pricing.body.methods, ['vodafone_cash', 'instapay']);
@@ -77,8 +93,8 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
         assert.equal(response.body.code, 'MOCK_PAYMENTS_DISABLED');
         assert.equal(response.body.credits_added, 0);
       }
-      assert.equal(await balance(), 0);
-      assert.equal(await prisma.transaction.count(), 0);
+      assert.equal(await balance(), welcomeBalance);
+      assert.equal(await prisma.transaction.count(), initialTransactions);
     });
     await t.test('manual methods are hidden and rejected when their accounts are unconfigured', async () => {
       delete process.env.VODAFONE_CASH_WALLET;
@@ -94,7 +110,7 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
         assert.equal(response.status, 400);
         assert.equal(response.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
       }
-      assert.equal(await prisma.transaction.count(), 0);
+      assert.equal(await prisma.transaction.count(), initialTransactions);
 
       process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
       const vodafoneOnly = await request('GET', '/credits/packages', bearer(broker));
@@ -118,7 +134,7 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       });
       assert.equal(unavailableVodafone.status, 400);
       assert.equal(unavailableVodafone.body.code, 'PAYMENT_METHOD_UNAVAILABLE');
-      assert.equal(await prisma.transaction.count(), 0);
+      assert.equal(await prisma.transaction.count(), initialTransactions);
 
       process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
       process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
@@ -131,17 +147,17 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       assert.equal(tx.status, 'pending');
       assert.equal(tx.amount, 50);
       assert.equal(tx.credits, 5);
-      assert.equal(await balance(), 0);
+      assert.equal(await balance(), welcomeBalance);
       assert.equal((await request('PATCH', `/admin/transactions/${tx.id}/approve`, bearer(broker))).status, 403);
       assert.equal((await request('PATCH', `/admin/transactions/${tx.id}/approve`, bearer(admin))).status, 200);
-      assert.equal(await balance(), 5);
+      assert.equal(await balance(), welcomeBalance + 5);
       assert.equal((await request('PATCH', `/admin/transactions/${tx.id}/approve`, bearer(admin))).status, 400);
-      assert.equal(await balance(), 5);
+      assert.equal(await balance(), welcomeBalance + 5);
       const rejected = await request('POST', '/credits/purchase', bearer(broker), { package: 'medium', method: 'vodafone_cash', sender_number: '01012345678' });
       assert.equal((await request('PATCH', `/admin/transactions/${rejected.body.transaction.id}/reject`, bearer(admin), { reason: 'Not received' })).status, 200);
-      assert.equal(await balance(), 5);
+      assert.equal(await balance(), welcomeBalance + 5);
       assert.equal((await request('GET', '/credits/transactions', bearer(otherBroker))).body.transactions.length, 0);
-      assert.equal((await request('GET', '/credits/transactions', bearer(broker))).body.transactions.length, 2);
+      assert.equal((await request('GET', '/credits/transactions', bearer(broker))).body.transactions.length, initialTransactions + 2);
     });
     await t.test('InstaPay stays pending until approval; rejection grants no credits', async () => {
       const purchase = await request('POST', '/credits/purchase', bearer(broker), {
@@ -150,24 +166,73 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       assert.equal(purchase.status, 201);
       assert.equal(purchase.body.status, 'pending');
       assert.equal(purchase.body.transaction.method, 'instapay');
-      assert.equal(await balance(), 5);
+      assert.equal(await balance(), welcomeBalance + 5);
       assert.equal((await request('PATCH', `/admin/transactions/${purchase.body.transaction.id}/approve`, bearer(admin))).status, 200);
-      assert.equal(await balance(), 10);
+      assert.equal(await balance(), welcomeBalance + 10);
 
       const rejected = await request('POST', '/credits/purchase', bearer(broker), {
         package: 'medium', method: 'instapay', sender_number: 'test-sender-account',
       });
       assert.equal(rejected.status, 201);
       assert.equal((await request('PATCH', `/admin/transactions/${rejected.body.transaction.id}/reject`, bearer(admin), { reason: 'Not received' })).status, 200);
-      assert.equal(await balance(), 10);
+      assert.equal(await balance(), welcomeBalance + 10);
     });
     await t.test('explicit development mocks still work without affecting production guard', async () => {
       process.env.NODE_ENV = 'development';
       for (const method of ['card', 'fawry']) {
         assert.equal((await request('POST', '/credits/purchase', bearer(broker), { package: 'small', method })).status, 201);
       }
-      assert.equal(await balance(), 20);
+      assert.equal(await balance(), welcomeBalance + 20);
       process.env.NODE_ENV = 'production';
+    });
+    await t.test('concurrent balance reads backfill once and spending down to zero does not renew the grant', async () => {
+      const read = () => request('GET', '/auth/me', bearer(otherBroker));
+      const results = await Promise.all(Array.from({ length: 8 }, read));
+      for (const result of results) {
+        assert.equal(result.status, 200);
+        assert.equal(result.body.user.listingCredits, 3);
+      }
+      const where = { id: otherBroker.id };
+      assert.equal((await prisma.user.findUniqueOrThrow({ where })).listingCredits, 3);
+      await prisma.user.update({ where, data: { listingCredits: { decrement: 3 } } });
+      assert.equal((await read()).body.user.listingCredits, 0);
+      assert.equal(await prisma.transaction.count({ where: { brokerId: otherBroker.id, method: 'free_grant' } }), 1);
+    });
+    await t.test('a previously approved broker keeps purchased credits and receives three only once', async () => {
+      const buyer = await account('PaidBrokerPhone', 'broker');
+      const purchase = await request('POST', '/credits/purchase', bearer(buyer), {
+        package: 'small', method: 'vodafone_cash', sender_number: '01012345678',
+      });
+      assert.equal(purchase.status, 201);
+      assert.equal((await request('PATCH', `/admin/transactions/${purchase.body.transaction.id}/approve`, bearer(admin))).status, 200);
+      assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: buyer.id } })).listingCredits, 5);
+      for (let i = 0; i < 2; i++) {
+        assert.equal((await request('GET', '/auth/me', bearer(buyer))).body.user.listingCredits, 8);
+      }
+      const history = await request('GET', '/credits/transactions', bearer(buyer));
+      assert.deepEqual(history.body.transactions.map((row) => row.method).sort(), ['free_grant', 'vodafone_cash']);
+    });
+    await t.test('rejected brokers receive no grant and cannot be approved again', async () => {
+      const route = `/admin/registrations/${pending.id}`;
+      assert.equal((await request('POST', route + '/reject', bearer(admin), {})).status, 200);
+      assert.equal((await request('POST', route + '/approve', bearer(admin), {})).status, 400);
+      assert.equal((await request('GET', '/auth/me', bearer(pending))).status, 403);
+      const rejected = await prisma.user.findUniqueOrThrow({ where: { id: pending.id } });
+      assert.equal(rejected.status, 'rejected');
+      assert.equal(rejected.listingCredits, 0);
+      assert.equal(await prisma.transaction.count({ where: { brokerId: pending.id } }), 0);
+    });
+    await t.test('concurrent registration decisions keep approval and the grant together', async () => {
+      const applicant = await account('RaceBrokerPhone', 'broker', 'pending');
+      const results = await Promise.all(['approve', 'reject'].map((action) =>
+        request('POST', `/admin/registrations/${applicant.id}/${action}`, bearer(admin), {})));
+      assert.equal(results.filter((result) => result.status === 200).length, 1);
+      assert.ok(results.every((result) => [200, 400, 409].includes(result.status)));
+      const approved = results[0].status === 200;
+      const row = await prisma.user.findUniqueOrThrow({ where: { id: applicant.id } });
+      assert.equal(row.status, approved ? 'active' : 'rejected');
+      assert.equal(row.listingCredits, approved ? 3 : 0);
+      assert.equal(await prisma.transaction.count({ where: { brokerId: applicant.id } }), approved ? 1 : 0);
     });
     await t.test('nonparticipants cannot inspect, send, or mark private messages read', async () => {
       const listing = await prisma.listing.create({ data: { brokerId: broker.id, title: 'Chat property', propertyType: 'apartment', offerType: 'sale', price: 100, city: 'Cairo', adLicenseNo: 'TEST', moderationStatus: 'approved' } });

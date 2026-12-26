@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import prisma from '../lib/prisma.js';
+import { grantWelcomeCredits } from '../lib/credits.js';
 import { serializeTransaction, serializeListing } from '../lib/serializers.js';
 
 // Shape pending broker rows for the admin panel.
@@ -44,10 +45,16 @@ export async function approveRegistration(req, res, next) {
       });
     }
 
-    await prisma.user.update({
-      where: { id },
-      data: { status: 'active', rejectionReason: null },
+    const approved = await prisma.$transaction(async (tx) => {
+      const changed = await tx.user.updateMany({
+        where: { id, role: 'broker', status: 'pending' },
+        data: { status: 'active', rejectionReason: null },
+      });
+      if (!changed.count) return false;
+      await grantWelcomeCredits(tx, id);
+      return true;
     });
+    if (!approved) return res.status(409).json({ success: false, message: 'Registration already processed' });
 
     res.json({ success: true });
   } catch (err) {
@@ -83,10 +90,12 @@ export async function rejectRegistration(req, res, next) {
       });
     }
 
-    await prisma.user.update({
-      where: { id },
+    // A concurrent rejection must not overwrite a committed approval and grant.
+    const changed = await prisma.user.updateMany({
+      where: { id, role: 'broker', status: 'pending' },
       data: { status: 'rejected', rejectionReason: reason },
     });
+    if (!changed.count) return res.status(409).json({ success: false, message: 'Registration already processed' });
 
     res.json({ success: true });
   } catch (err) {
