@@ -1,13 +1,14 @@
 import { useFeedbackState } from '../hooks/useFeedbackState';
 import { formatNumber } from '../utils/formatters';
 import { useLanguage } from '../hooks/useLanguage';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { creditsService } from '../services';
 import { downloadPrivateDocument } from '../services/documents';
 import { ReceiptUploadField } from '../components/UploadFields';
 import { formatDate } from '../utils/formatters';
+import { creditMethodLabels, visiblePaymentMethods } from '../utils/creditPayment';
 
 // Display mirror of server CREDIT_PACKAGES. The server is the source of truth
 // and re-validates the price/credits, so these are presentation-only.
@@ -20,16 +21,10 @@ const PACKAGES = (translate) => ([
 const PAYMENT_METHODS = (translate) => ([
   { id: 'vodafone_cash', label: translate('vodafoneCash'), desc: translate('manualTransferReviewedByOurTeam'), instant: false },
   { id: 'instapay', label: translate('instapay'), desc: translate('manualTransferReviewedByOurTeam'), instant: false },
+  { id: 'demo', label: translate('instantDemoPayment'), desc: translate('demoPaymentAddsCreditsImmediately'), instant: true },
   { id: 'card', label: translate('bankCard'), desc: translate('sandboxInstantCredits'), instant: true },
   { id: 'fawry', label: translate('fawry'), desc: translate('sandboxInstantCredits'), instant: true },
 ]);
-
-const METHOD_LABELS = (translate) => ({
-  vodafone_cash: translate('vodafoneCash'),
-  instapay: translate('instapay'),
-  card: translate('bankCardDemo'),
-  fawry: translate('fawryDemo'),
-});
 
 function CheckIcon() {
 
@@ -54,7 +49,7 @@ function StatusBadge({ status }) {
 // ---------------------------------------------------------------------------
 // Checkout modal — pick a payment method for the chosen package.
 // ---------------------------------------------------------------------------
-function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose, onCompleted, onPending }) {
+function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccount, onClose, onCompleted, onPending }) {
   const { t: translate } = useLanguage();
   const [method, setMethod] = useState(availableMethods[0] || '');
   const [senderNumber, setSenderNumber] = useState('');
@@ -62,10 +57,11 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useFeedbackState();
   const [copied, setCopied] = useState(false);
+  const submissionStarted = useRef(false);
 
   const isManual = ['vodafone_cash', 'instapay'].includes(method);
   const transferTarget = method === 'vodafone_cash' ? wallet : instapayAccount;
-  const methodName = METHOD_LABELS(translate)[method] || '';
+  const methodName = creditMethodLabels(translate)[method] || '';
 
   const copyTarget = async () => {
     try {
@@ -78,6 +74,7 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
   };
 
   const submit = async () => {
+    if (submissionStarted.current || submitting) return;
     setError('');
     if (!method) {
       setError(translate('noPaymentMethodIsCurrentlyAvailable'));
@@ -95,6 +92,7 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
     }
 
     try {
+      submissionStarted.current = true;
       setSubmitting(true);
       const res = await creditsService.purchase(payload);
       if (res.data.success) {
@@ -104,6 +102,7 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
     } catch (err) {
       setError(err.response?.data?.message || translate('couldNotCompleteThePurchasePleaseTry'));
     } finally {
+      submissionStarted.current = false;
       setSubmitting(false);
     }
   };
@@ -130,7 +129,7 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
           {/* Method picker */}
           <p className="label-base">{translate('selectPaymentMethod')}</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {PAYMENT_METHODS(translate).filter((m) => availableMethods.includes(m.id)).map((m) => {
+            {PAYMENT_METHODS(translate).filter((m) => visiblePaymentMethods(availableMethods, demoMode).includes(m.id)).map((m) => {
               const active = method === m.id;
               return (
                 <button
@@ -189,9 +188,9 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
               <ReceiptUploadField value={receiptUrl} onChange={setReceiptUrl} />
             </div>
           ) : method ? (
-            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-300"> {translate('sandboxNoRealPaymentIsMadeVia')} {METHOD_LABELS(translate)[method]}{translate('confirmingAddsCreditsToYourAccountImmediately')} </div>
+            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm leading-relaxed text-amber-800 dark:text-amber-300"> {method === 'demo' ? translate('demoPaymentAddsCreditsImmediately') : <>{translate('sandboxNoRealPaymentIsMadeVia')} {creditMethodLabels(translate)[method]}{translate('confirmingAddsCreditsToYourAccountImmediately')}</>} </div>
           ) : (
-            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-300"> {translate('noPaymentMethodIsCurrentlyAvailablePlease')} </div>
+            <div className="mt-5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-4 text-sm text-amber-800 dark:text-amber-300"> {demoMode ? translate('demoPaymentAddsCreditsImmediately') : translate('noPaymentMethodIsCurrentlyAvailablePlease')} </div>
           )}
 
           {/* Actions */}
@@ -201,6 +200,8 @@ function CheckoutModal({ pkg, availableMethods, wallet, instapayAccount, onClose
                 ? translate('processing')
                 : isManual
                 ? translate('confirmPaymentRequest')
+                : method === 'demo'
+                ? translate('instantDemoPayment')
                 : translate('instantDemoPaymentCountEgp', { p0: pkg.price })}
             </button>
             <button onClick={onClose} disabled={submitting} className="btn-secondary flex-1"> {translate('cancel')} </button>
@@ -225,6 +226,7 @@ export default function BuyCredits() {
   const [loadingTx, setLoadingTx] = useState(true);
   const [mockPaymentsEnabled, setMockPaymentsEnabled] = useState(false);
   const [availableMethods, setAvailableMethods] = useState([]);
+  const demoMode = import.meta.env.VITE_DEMO_MODE === 'true' && availableMethods.includes('demo');
   const [wallet, setWallet] = useState('');
   const [instapayAccount, setInstapayAccount] = useState('');
   const [paymentConfigLoaded, setPaymentConfigLoaded] = useState(false);
@@ -234,7 +236,8 @@ export default function BuyCredits() {
     creditsService.getPackages().then((res) => {
       if (!cancelled) {
         setMockPaymentsEnabled(res.data.mock_payments_enabled === true);
-        setAvailableMethods(res.data.methods || []);
+        const methods = res.data.methods || [];
+        setAvailableMethods(visiblePaymentMethods(methods, import.meta.env.VITE_DEMO_MODE === 'true'));
         setWallet(res.data.vodafone_cash_wallet || '');
         setInstapayAccount(res.data.instapay_account || '');
         setPaymentConfigLoaded(true);
@@ -308,12 +311,12 @@ export default function BuyCredits() {
       <div className="mx-auto max-w-2xl text-center">
         <span className="badge-brand">{translate('buyListingCredits')}</span>
         <h1 className="heading-page mt-4">{translate('topUpYourCreditsAndPublishListings')}</h1>
-        <p className="mt-3 text-meta"> {translate('eachListingCostsOneCreditChooseA')} {mockPaymentsEnabled && translate('youCanAlsoTryADemoPayment')}
+        <p className="mt-3 text-meta"> {translate('eachListingCostsOneCreditChooseA')} {demoMode && translate('youCanAlsoTryADemoPayment')}
         </p>
       </div>
 
       {paymentConfigLoaded && !availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method)) && (
-        <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-center text-sm text-amber-800 dark:text-amber-300"> {translate('manualPaymentIsCurrentlyUnavailablePleaseTry')} </div>
+        <div className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950 p-3 text-center text-sm text-amber-800 dark:text-amber-300"> {demoMode ? translate('demoPaymentAvailableMessage') : translate('manualPaymentIsCurrentlyUnavailablePleaseTry')} </div>
       )}
 
       {/* Current credits */}
@@ -441,7 +444,7 @@ export default function BuyCredits() {
                       <StatusBadge status={tx.status} />
                     </div>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {METHOD_LABELS(translate)[tx.method] || tx.method} • {formatDate(tx.created_at)}
+                      {creditMethodLabels(translate)[tx.method] || tx.method} • {formatDate(tx.created_at)}
                       {tx.sender_number && (
                         <>
                           {' '}{translate('from360')} <span dir="ltr">{tx.sender_number}</span>
@@ -475,7 +478,9 @@ export default function BuyCredits() {
       {/* Footnotes */}
       <div className="mx-auto mt-10 max-w-2xl text-center">
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method))
+          {demoMode && !availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method))
+            ? translate('demoPaymentAvailableMessage')
+            : availableMethods.some((method) => ['vodafone_cash', 'instapay'].includes(method))
             ? translate('manualVodafoneCashOrInstapayTransfersAre')
             : translate('manualPaymentIsCurrentlyUnavailable')}
           {mockPaymentsEnabled && translate('cardfawryOptionsAreCurrentlyForTestingAnd')}
@@ -491,6 +496,7 @@ export default function BuyCredits() {
         <CheckoutModal
           pkg={checkoutPkg}
           availableMethods={availableMethods}
+          demoMode={demoMode}
           wallet={wallet}
           instapayAccount={instapayAccount}
           onClose={() => setCheckoutPkg(null)}

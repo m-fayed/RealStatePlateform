@@ -10,6 +10,7 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async (t) =
   t.after(() => database.cleanup());
   const originalEnv = {
     NODE_ENV: process.env.NODE_ENV,
+    DEMO_MODE: process.env.DEMO_MODE,
     ENABLE_MOCK_PAYMENTS: process.env.ENABLE_MOCK_PAYMENTS,
     VODAFONE_CASH_WALLET: process.env.VODAFONE_CASH_WALLET,
     INSTAPAY_ACCOUNT: process.env.INSTAPAY_ACCOUNT,
@@ -37,6 +38,7 @@ test('mock payments fail closed; Vodafone Cash still awaits review', async (t) =
   });
   const next = (error) => { throw error; };
   try {
+    delete process.env.DEMO_MODE;
     delete process.env.VODAFONE_CASH_WALLET;
     delete process.env.INSTAPAY_ACCOUNT;
     for (const [environment, flag] of [

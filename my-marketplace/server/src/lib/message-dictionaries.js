@@ -35,6 +35,7 @@ export const messageTranslations = {
   'suspended must be a boolean': 'يجب تحديد حالة الإيقاف بقيمة صحيحة',
   'Invalid moderation action or reason': 'إجراء المراجعة أو السبب غير صالح',
   'Sender identifier is required for manual payment': 'معرّف الحساب المحوَّل منه مطلوب للدفع اليدوي',
+  'Demo payments are unavailable.': 'الدفع التجريبي غير متاح حالياً.',
   'Card/Fawry payments are unavailable without verified payment. Mock payments require NODE_ENV=development and ENABLE_MOCK_PAYMENTS=true.': 'الدفع بالبطاقة أو فوري غير متاح حالياً. الدفع التجريبي متاح فقط في بيئة التطوير عند تفعيله.',
   'Insufficient credits. Please purchase a credit package.': 'الرصيد غير كافٍ. يرجى شراء حزمة رصيد.',
   'Payment request received. Credits will be added after our team reviews the transfer.': 'تم استلام طلب الدفع. سيُضاف الرصيد بعد مراجعة الإدارة للتحويل.',

@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 
 test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
-  const previous = Object.fromEntries(['JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS', 'VODAFONE_CASH_WALLET', 'INSTAPAY_ACCOUNT'].map((key) => [key, process.env[key]]));
+  const previous = Object.fromEntries(['JWT_SECRET', 'NODE_ENV', 'ENABLE_MOCK_PAYMENTS', 'DEMO_MODE', 'VODAFONE_CASH_WALLET', 'INSTAPAY_ACCOUNT'].map((key) => [key, process.env[key]]));
   let prisma;
   let database;
   let server;
@@ -15,6 +15,7 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
     prisma = database.prisma;
     process.env.JWT_SECRET = 'isolated-api-test-secret';
     process.env.NODE_ENV = 'production';
+    delete process.env.DEMO_MODE;
     process.env.ENABLE_MOCK_PAYMENTS = 'true';
     process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
     process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
@@ -184,6 +185,68 @@ test('HTTP auth, payment lifecycle and chat authorization', async (t) => {
       }
       assert.equal(await balance(), welcomeBalance + 20);
       process.env.NODE_ENV = 'production';
+    });
+    await t.test('demo purchases require explicit server opt-in even with development mocks enabled', async () => {
+      const before = await balance();
+      const count = await prisma.transaction.count();
+      for (const environment of ['production', 'development']) {
+        process.env.NODE_ENV = environment;
+        for (const flag of [undefined, 'false', 'TRUE']) {
+          if (flag === undefined) delete process.env.DEMO_MODE;
+          else process.env.DEMO_MODE = flag;
+          const pricing = await request('GET', '/credits/packages', bearer(broker));
+          assert.equal(pricing.body.methods.includes('demo'), false);
+          const denied = await request('POST', '/credits/purchase', bearer(broker), { package: 'small', method: 'demo' });
+          assert.equal(denied.status, 403);
+          assert.equal(denied.body.code, 'DEMO_PAYMENTS_DISABLED');
+          assert.equal(denied.body.credits_added, 0);
+          assert.equal(await balance(), before);
+          assert.equal(await prisma.transaction.count(), count);
+        }
+      }
+      process.env.NODE_ENV = 'production';
+      delete process.env.DEMO_MODE;
+    });
+    await t.test('production demo grants Small once to an active broker without manual accounts', async () => {
+      process.env.DEMO_MODE = 'true';
+      delete process.env.VODAFONE_CASH_WALLET;
+      delete process.env.INSTAPAY_ACCOUNT;
+      try {
+        const buyer = await account('DemoBuyerPhone', 'broker');
+        assert.equal((await request('GET', '/auth/me', bearer(buyer))).body.user.listingCredits, 3);
+        const count = await prisma.transaction.count();
+        const pricing = await request('GET', '/credits/packages', bearer(buyer));
+        assert.deepEqual(pricing.body.methods, ['demo']);
+        assert.equal(pricing.body.mock_payments_enabled, false);
+        const body = { package: 'small', method: 'demo', amount: 1, credits: 999 };
+        assert.equal((await request('POST', '/credits/purchase', null, body)).status, 401);
+        for (const user of [seeker, admin, pending]) {
+          assert.equal((await request('POST', '/credits/purchase', bearer(user), body)).status, 403);
+        }
+        const buy = (payload) => request('POST', '/credits/purchase', bearer(buyer), payload);
+        assert.equal((await buy({ ...body, package: 'unknown' })).status, 400);
+        assert.equal((await buy({ ...body, method: 'card' })).status, 403);
+        assert.equal((await buy({ ...body, method: 'instapay' })).status, 400);
+        assert.equal(await prisma.transaction.count(), count);
+        const purchase = await buy(body);
+        assert.equal(purchase.status, 201);
+        assert.equal(purchase.body.status, 'completed');
+        assert.equal(purchase.body.credits_added, 5);
+        assert.equal(purchase.body.user.listingCredits, 8);
+        assert.equal(await prisma.transaction.count(), count + 1);
+        const history = await request('GET', '/credits/transactions', bearer(buyer));
+        const tx = history.body.transactions.find((row) => row.method === 'demo');
+        assert.equal(tx.id, purchase.body.transaction.id);
+        assert.equal(tx.status, 'completed');
+        assert.equal(tx.package, 'small');
+        assert.equal(tx.credits, 5);
+        assert.equal(tx.amount, 50);
+        assert.equal((await request('GET', '/auth/me', bearer(buyer))).body.user.listingCredits, 8);
+      } finally {
+        delete process.env.DEMO_MODE;
+        process.env.VODAFONE_CASH_WALLET = 'test-vodafone-wallet';
+        process.env.INSTAPAY_ACCOUNT = 'test-instapay-account';
+      }
     });
     await t.test('concurrent balance reads backfill once and spending down to zero does not renew the grant', async () => {
       const read = () => request('GET', '/auth/me', bearer(otherBroker));

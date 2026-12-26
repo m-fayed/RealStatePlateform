@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { build, createServer } from 'vite';
+import { en, ar } from '../src/i18n/dictionaries.js';
 
 test('theme is resolved in the head before paint, with saved choices taking precedence', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -64,6 +65,22 @@ test('demo login buttons are visible only with the frontend demo flag enabled', 
       }
     } finally { await server.close(); }
   }
+});
+
+test('demo payment visibility and history labels follow the frontend flag in both languages', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  try {
+    const { visiblePaymentMethods, creditMethodLabels } = await server.ssrLoadModule('/src/utils/creditPayment.js');
+    assert.deepEqual(visiblePaymentMethods(['vodafone_cash', 'demo'], false), ['vodafone_cash']);
+    assert.deepEqual(visiblePaymentMethods(['vodafone_cash', 'demo'], true), ['vodafone_cash', 'demo']);
+    for (const dictionary of [en, ar]) {
+      const labels = creditMethodLabels((key) => dictionary[key]);
+      assert.equal(labels.demo, dictionary.instantDemoPayment);
+      assert.equal(labels.free_grant, dictionary.freeWelcomeCredits);
+    }
+    assert.equal(en.demoPaymentAvailableMessage, 'Demo payment is available. Package credits are added instantly; no real payment is made.');
+    assert.equal(ar.demoPaymentAvailableMessage, 'الدفع التجريبي متاح. يُضاف رصيد الحزمة فوراً دون دفع حقيقي.');
+  } finally { await server.close(); }
 });
 
 test('production frontend bundles successfully with English LTR entry point', async () => {

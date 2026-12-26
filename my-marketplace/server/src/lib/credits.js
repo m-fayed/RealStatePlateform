@@ -71,14 +71,14 @@ export const PACKAGE_IDS = Object.keys(CREDIT_PACKAGES);
 // Payment methods, tailored for the Egyptian market.
 //   vodafone_cash / instapay — manual. Broker transfers to our account and we
 //                   verify by hand; credits are granted only after admin approval.
-//   card / fawry  — mock sandbox. No real processor is wired yet; these confirm
-//                   instantly so the end-to-end flow can be tested without a
-//                   payment gateway. `instant: true` marks that behaviour.
+//   demo          — instant on explicitly enabled demo deployments only.
+//   card / fawry  — separate development-only sandbox methods.
 export const PAYMENT_METHODS = {
   vodafone_cash: { instant: false },
   instapay: { instant: false },
-  card: { instant: true },
-  fawry: { instant: true },
+  demo: { instant: true, enabled: () => process.env.DEMO_MODE === 'true' },
+  card: { instant: true, enabled: mockPaymentsEnabled },
+  fawry: { instant: true, enabled: mockPaymentsEnabled },
 };
 
 export const PAYMENT_METHOD_IDS = Object.keys(PAYMENT_METHODS);

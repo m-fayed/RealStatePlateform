@@ -27,7 +27,7 @@ export function getPackages(_req, res) {
     success: true,
     packages: PACKAGE_IDS.map((id) => ({ id, ...CREDIT_PACKAGES[id] })),
     methods: PAYMENT_METHOD_IDS.filter((id) => {
-      if (PAYMENT_METHODS[id].instant) return mockPaymentsEnabled();
+      if (PAYMENT_METHODS[id].instant) return PAYMENT_METHODS[id].enabled();
       return isManualPaymentConfigured(id);
     }),
     mock_payments_enabled: mockPaymentsEnabled(),
@@ -63,7 +63,7 @@ const purchaseSchema = z
 //
 // vodafone_cash / instapay → create a PENDING transaction; credits are granted
 //                             later when an admin approves.
-// card / fawry  → mock sandbox: confirmed instantly, credits granted now.
+// demo / card / fawry → instant, subject to each method's server-side gate.
 export async function purchaseCredits(req, res, next) {
   try {
     const requestedMethod = req.body?.method;
@@ -90,10 +90,18 @@ export async function purchaseCredits(req, res, next) {
     await validateReceiptOwner(parsed.data.receipt_url, req.user.id);
     const receiptUrl = parsed.data.receipt_url ? fileUrl(req, uploadFilename(parsed.data.receipt_url), true) : null;
 
-    // Mock methods confirm instantly: create as completed and grant credits in
+    // Instant methods: create as completed and grant credits in
     // one atomic transaction so the two writes can't drift apart.
     if (PAYMENT_METHODS[method].instant) {
-      if (!mockPaymentsEnabled()) {
+      if (!PAYMENT_METHODS[method].enabled()) {
+        if (method === 'demo') {
+          return res.status(403).json({
+            success: false,
+            code: 'DEMO_PAYMENTS_DISABLED',
+            message: 'Demo payments are unavailable.',
+            credits_added: 0,
+          });
+        }
         console.warn('Blocked mock payment attempt', { brokerId: req.user.id, method, packageId });
         return res.status(403).json({
           success: false,
