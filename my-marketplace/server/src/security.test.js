@@ -131,6 +131,7 @@ test('failed-login slots expire after fifteen minutes and successes do not count
 test('auth, private documents, file signatures, upload limits and cleanup', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-security-'));
   const previous = {
+    VERCEL: process.env.VERCEL,
     UPLOADS_DIR: process.env.UPLOADS_DIR,
     CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
     JWT_SECRET: process.env.JWT_SECRET,
@@ -177,6 +178,28 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
       assert.equal(payload.exp - payload.iat, 7 * 24 * 60 * 60);
       for (let i = 0; i < 5; i++) assert.equal((await post('/api/auth/login', { phone: owner.phone, password: 'wrong' })).status, 401);
       assert.equal((await post('/api/auth/login', { phone: owner.phone, password: 'TestPass9!' })).status, 429);
+    });
+    const failedLogin = (headers) => fetch(`${base}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ phone: owner.phone, password: 'incorrect' }),
+    });
+    // The preceding login test filled the loopback quota.
+    await t.test('login ignores forwarded headers outside Vercel', async () => {
+      process.env.VERCEL = '0';
+      const response = await failedLogin({ 'x-real-ip': '192.0.2.1', 'x-forwarded-for': '192.0.2.2' });
+      assert.equal(response.status, 429);
+    });
+    await t.test('Vercel login falls back to req.ip for invalid x-real-ip', async () => {
+      process.env.VERCEL = '1';
+      assert.equal((await failedLogin({ 'x-real-ip': '999.0.0.1' })).status, 429);
+    });
+    await t.test('Vercel visitors have separate failed-login quotas', async () => {
+      process.env.VERCEL = '1';
+      const first = { 'x-real-ip': '192.0.2.1' };
+      for (let i = 0; i < 5; i++) assert.equal((await failedLogin(first)).status, 401);
+      assert.equal((await failedLogin(first)).status, 429);
+      assert.equal((await failedLogin({ 'x-real-ip': '2001:db8::1' })).status, 401);
     });
     await t.test('spoofed content and mismatched extensions are rejected', async () => {
       assert.equal((await upload('images', 'images', 'fake.png', 'not an image', ownerToken)).status, 400);
@@ -271,6 +294,16 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
       for (let i = 0; i < 21; i++) response = await upload('license', 'license', 'fake.png', 'invalid');
       assert.equal(response.status, 429);
       assert.ok(response.headers.get('retry-after'));
+    });
+    await t.test('Vercel visitors have separate upload quotas', async () => {
+      process.env.VERCEL = '1';
+      // Empty uploads reach the handler (400) without writing any files.
+      const attempt = (ip) => fetch(`${base}/api/uploads/license`, {
+        method: 'POST', headers: { 'x-real-ip': ip },
+      });
+      for (let i = 0; i < 20; i++) assert.equal((await attempt('192.0.2.1')).status, 400);
+      assert.equal((await attempt('192.0.2.1')).status, 429);
+      assert.equal((await attempt('2001:db8::1')).status, 400);
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

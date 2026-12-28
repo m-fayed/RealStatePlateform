@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import process from 'node:process';
 import { z } from 'zod';
 
@@ -25,9 +26,15 @@ export function validateStartupConfig(env = process.env) {
   }
 }
 
+function clientIpKey(req) {
+  if (process.env.VERCEL !== '1') return req.ip;
+  const ip = req.get('x-real-ip');
+  return ip && isIP(ip) ? ip : req.ip;
+}
+
 // In-memory limits for this single-process server. Reserve slots before handling
 // requests so simultaneous failures cannot bypass the login limit.
-export function createRateLimit({ limit, windowMs, failedOnly = false, now = Date.now, keyFn = (req) => req.ip }) {
+export function createRateLimit({ limit, windowMs, failedOnly = false, now = Date.now, keyFn = clientIpKey }) {
   const entries = new Map();
   return (req, res, next) => {
     const time = now();
