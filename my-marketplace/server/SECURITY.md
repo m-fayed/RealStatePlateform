@@ -19,11 +19,18 @@ by explicitly rerunning seed with the intended phone and new credentials.
 
 Registration passwords require at least 8 characters. JWT expiration remains
 7 days. Login permits at most five failed attempts per IP within 15 minutes;
-successful logins do not consume an attempt. Uploads allow 20 requests per IP
-per 15 minutes. Limits reserve in-flight attempts and return 429/Retry-After.
-These counters are process-local and reset on restart. Multi-instance deployments
-need a shared limiter store. Express does not trust forwarded IP headers; configure
-a trusted proxy deliberately before deploying behind a reverse proxy.
+successful logins do not consume an attempt. Uploads allow 20 requests and
+assistant listing searches allow 60 requests per IP per 15 minutes, counted
+separately. Limits reserve in-flight attempts and return HTTP 429 with
+`Retry-After`. These counters are process-local and reset on restart.
+Multi-instance deployments need a shared limiter store.
+
+All three limiters use `x-real-ip` only when the Vercel platform sets `VERCEL`
+to `1` and the header is a valid IPv4 or IPv6 address. Otherwise, including
+when the header is missing or invalid, they use `req.ip` (the socket IP).
+Express `trust proxy` remains disabled. The limiters ignore `X-Forwarded-For`.
+Do not set the Vercel flag yourself. Behind another reverse proxy, visitors
+may share the proxy's quota; review the deployment's trusted IP source first.
 
 Files are limited to 5 MB each, at most 10 listing photos per request. Magic
 bytes identify JPEG, PNG, GIF, WebP or PDF; the original extension must match the

@@ -35,6 +35,45 @@ page at desktop and mobile widths in both themes. Run `npm test`, `npm run build
 and `npm run lint`. Seed text is English for new empty demos; re-seeding preserves
 existing content and accounts.
 
+## Aqari Assistant
+
+The built-in assistant works out of the box once the marketplace is running.
+It uses rules in the browser and the existing marketplace API. No AI key,
+external chatbot service, extra setup or per-message fee is required. Normal
+hosting and database costs still apply.
+
+Open the floating panel on desktop or the full-screen sheet on mobile. The
+assistant is separate from person-to-person chat and is hidden on inbox,
+chat, authentication and admin screens.
+
+- **Find a property.** Use the guided buttons or type in English, Arabic or a
+  mix of both. Try “2-bedroom apartment for rent in Zamalek” or
+  “عايز شقة للبيع في المعادي لحد مليون ونص”. The parser recognizes Western and
+  Arabic-Indic digits, common number words and fractions such as مليون ونص
+  (EGP 1,500,000). Filters include sale or rent, property type, city or
+  neighborhood, room count and minimum/maximum price in EGP.
+- **Refine a search.** The assistant asks for a missing offer type or location
+  rather than guessing. If it cannot interpret a budget, enter a clearer amount
+  or choose to search without a price. Not every phrase or neighborhood is
+  recognized. Check the filter chips and correct them with a short reply.
+- **Get help.** Built-in FAQs cover broker registration and licensing,
+  publishing, review, editing, credits, boosts and how to contact a broker.
+  The assistant cannot inspect an account, call anyone, publish or edit a
+  listing. It points to the listing form instead of generating descriptions.
+
+The browser removes recognized Egyptian mobile numbers from visitor text
+before display and parsing. It sends search filters, not the chat transcript,
+to the read-only `GET /api/assistant/listings` endpoint. Closing and reopening
+keeps the conversation while the widget is mounted. Assistant history is not
+saved in browser storage.
+
+The assistant never invents listings or prices. It shows only active, approved
+listings from active brokers, ordered by boost priority and then newest first.
+Each result contains only the listing ID for its link, property and offer types,
+price, city, area, rooms, size and first photo URL if available. It excludes
+titles, descriptions, broker details and private documents. A failed search
+offers a retry instead of reporting that no listings matched.
+
 ## Requirements and setup
 
 Use Node.js **22.14+** (Node 22 is used in CI), npm and PostgreSQL (local or Neon).
@@ -338,10 +377,13 @@ it does not treat the PostgreSQL database as a local file or print its URL.
 Warnings cannot prove mount durability. Verify your host's persistence and
 practice a provider-assisted recovery with a separate uploads restore.
 
-Rate limits are
-process-local (five failed logins and twenty uploads per IP per fifteen minutes);
-multiple instances need a shared limiter. Configure trusted reverse proxies
-deliberately. Files older than 24 hours are removed only when unreferenced.
+Each process limits each IP to 5 failed logins, 20 uploads and 60 assistant
+searches per 15 minutes, counted separately. Multiple instances need a shared
+limiter. Only on Vercel do the limiters use a validated `x-real-ip` header;
+otherwise they use the socket IP. See [security configuration](server/SECURITY.md)
+before deploying behind another proxy.
+
+Files older than 24 hours are removed only when unreferenced.
 Legacy uploads are classified before startup; ambiguous files become private.
 
 Before a public deployment, review session storage (`localStorage`), token
