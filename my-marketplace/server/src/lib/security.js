@@ -27,7 +27,7 @@ export function validateStartupConfig(env = process.env) {
 
 // In-memory limits for this single-process server. Reserve slots before handling
 // requests so simultaneous failures cannot bypass the login limit.
-export function createRateLimit({ limit, windowMs, failedOnly = false, now = Date.now }) {
+export function createRateLimit({ limit, windowMs, failedOnly = false, now = Date.now, keyFn = (req) => req.ip }) {
   const entries = new Map();
   return (req, res, next) => {
     const time = now();
@@ -36,7 +36,7 @@ export function createRateLimit({ limit, windowMs, failedOnly = false, now = Dat
       if (active.length) entries.set(key, active);
       else entries.delete(key);
     }
-    const key = req.ip;
+    const key = keyFn(req);
     const attempts = entries.get(key) || [];
     if (attempts.length >= limit) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((attempts[0].at + windowMs - time) / 1000))));

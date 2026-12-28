@@ -4,12 +4,7 @@ import prisma from '../lib/prisma.js';
 import { serializeListing } from '../lib/serializers.js';
 import { resolveBoost } from '../lib/boost.js';
 import { spendCredits, InsufficientCreditsError } from '../lib/credits.js';
-
-const PROPERTY_TYPES = [
-  'apartment', 'villa', 'duplex', 'penthouse', 'studio',
-  'shop', 'office', 'clinic', 'warehouse', 'land',
-];
-const OFFER_TYPES = ['sale', 'rent'];
+import { PROPERTY_TYPES, OFFER_TYPES, boostPriority } from '../lib/listingSearch.js';
 
 const createSchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -76,12 +71,7 @@ export async function listListings(req, res, next) {
       FROM "Listing" AS l
       INNER JOIN "User" AS b ON b."id" = l."brokerId"
       WHERE ${Prisma.join(conditions, ' AND ')}
-      ORDER BY CASE
-        WHEN l."isFeatured" = true AND l."featureType" = 'premium' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 3
-        WHEN l."isFeatured" = true AND l."featureType" = 'top' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 2
-        WHEN l."isFeatured" = true AND l."featureType" = 'badge' AND (l."featuredUntil" IS NULL OR l."featuredUntil" > (${now} AT TIME ZONE 'UTC')) THEN 1
-        ELSE 0
-      END DESC, ${requestedOrder}
+      ORDER BY ${boostPriority(now)} DESC, ${requestedOrder}
       LIMIT 100
     `);
     const rankedIds = ranked.map(({ id }) => id);

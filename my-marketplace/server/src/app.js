@@ -3,6 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import authRoutes from './routes/auth.routes.js';
 import listingsRoutes from './routes/listings.routes.js';
+import assistantRoutes from './routes/assistant.routes.js';
 import brokersRoutes from './routes/brokers.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import creditsRoutes from './routes/credits.routes.js';
@@ -48,6 +49,7 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/listings', listingsRoutes);
+app.use('/api/assistant', assistantRoutes);
 app.use('/api/brokers', brokersRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/credits', creditsRoutes);
