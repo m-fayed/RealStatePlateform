@@ -65,7 +65,7 @@ export default function BoostModal({ listing, credits, onClose, onBoosted }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
       <div className="card max-h-[90vh] w-full max-w-3xl overflow-y-auto">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5 sm:px-8">
           <div>

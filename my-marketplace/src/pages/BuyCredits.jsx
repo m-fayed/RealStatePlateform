@@ -108,7 +108,7 @@ function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccoun
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
       <div className="card max-h-[92vh] w-full max-w-lg overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between gap-4 border-b border-slate-200/70 dark:border-slate-700/70 bg-slate-50/60 dark:bg-slate-950/60 px-6 py-5">

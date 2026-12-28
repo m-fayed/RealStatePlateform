@@ -23,6 +23,10 @@ export const listingsService = {
   boost: (id, payload) => apiClient.post(`/listings/${id}/boost`, payload),
 };
 
+export const assistantService = {
+  searchListings: (filters) => apiClient.get('/assistant/listings', { params: filters }),
+};
+
 export const creditsService = {
   // Pricing + payment config (packages, methods, Vodafone wallet number).
   getPackages: () => apiClient.get('/credits/packages'),

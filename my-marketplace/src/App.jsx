@@ -21,6 +21,7 @@ import Contact from './pages/Contact';
 // Components
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import AssistantWidget from './components/AssistantWidget';
 
 function Footer() {
   const { t: translate } = useLanguage();
@@ -145,6 +146,7 @@ function AppContent() {
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>
+      <AssistantWidget />
       <Footer />
     </div>
   );
