@@ -89,6 +89,13 @@ test('city labels translate without changing city identifiers or unknown user co
   assert.equal(translate('photoCount', { p0: 12 }, 'ar'), ar.photoCount.replace('{p0}', new Intl.NumberFormat('ar-EG').format(12)));
 });
 
+test('signup rate-limit feedback follows the selected language in both directions', () => {
+  const english = 'Too many registration attempts. Please try again later.';
+  const arabic = 'تجاوزت الحد المسموح لمحاولات التسجيل. يرجى المحاولة لاحقاً.';
+  assert.equal(localizeFeedback(english, 'ar'), arabic);
+  assert.equal(localizeFeedback(arabic, 'en'), english);
+});
+
 test('visible feedback switches language and preserves interpolated user content', () => {
   const message = translate('fileIsTooLargeCountMaximumSize', { p0: '6 MB' }, 'en');
   assert.equal(localizeFeedback(message, 'ar'), translate('fileIsTooLargeCountMaximumSize', { p0: '6 MB' }, 'ar'));

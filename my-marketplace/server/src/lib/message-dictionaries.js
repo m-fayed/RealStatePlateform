@@ -26,6 +26,7 @@ export const messageTranslations = {
   'Account was rejected: {reason}': 'تم رفض الحساب: {reason}',
   'Account is suspended': 'الحساب موقوف',
   'Too many attempts. Please try again later.': 'محاولات كثيرة جداً. يرجى المحاولة لاحقاً.',
+  'Too many registration attempts. Please try again later.': 'تجاوزت الحد المسموح لمحاولات التسجيل. يرجى المحاولة لاحقاً.',
   'You cannot start a conversation on your own listing': 'لا يمكنك بدء محادثة على إعلانك',
   'Conversation not found': 'المحادثة غير موجودة',
   'Invalid cursor or limit (1–50)': 'مؤشر الرسائل أو العدد المطلوب غير صالح (١–٥٠)',

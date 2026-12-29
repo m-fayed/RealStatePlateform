@@ -34,7 +34,10 @@ function clientIpKey(req) {
 
 // In-memory limits for this single-process server. Reserve slots before handling
 // requests so simultaneous failures cannot bypass the login limit.
-export function createRateLimit({ limit, windowMs, failedOnly = false, now = Date.now, keyFn = clientIpKey }) {
+export function createRateLimit({
+  limit, windowMs, failedOnly = false, now = Date.now, keyFn = clientIpKey,
+  error = { message: 'Too many attempts. Please try again later.' },
+}) {
   const entries = new Map();
   return (req, res, next) => {
     const time = now();
@@ -47,7 +50,7 @@ export function createRateLimit({ limit, windowMs, failedOnly = false, now = Dat
     const attempts = entries.get(key) || [];
     if (attempts.length >= limit) {
       res.set('Retry-After', String(Math.max(1, Math.ceil((attempts[0].at + windowMs - time) / 1000))));
-      return res.status(429).json({ success: false, message: 'Too many attempts. Please try again later.' });
+      return res.status(429).json({ success: false, ...error });
     }
     const attempt = { at: time };
     attempts.push(attempt);
@@ -64,4 +67,12 @@ export function createRateLimit({ limit, windowMs, failedOnly = false, now = Dat
 }
 
 export const loginLimiter = createRateLimit({ limit: 5, windowMs: 15 * 60 * 1000, failedOnly: true });
+export const registrationLimiter = createRateLimit({
+  limit: 10,
+  windowMs: 15 * 60 * 1000,
+  error: {
+    code: 'REGISTRATION_RATE_LIMITED',
+    message: 'Too many registration attempts. Please try again later.',
+  },
+});
 export const uploadLimiter = createRateLimit({ limit: 20, windowMs: 15 * 60 * 1000 });

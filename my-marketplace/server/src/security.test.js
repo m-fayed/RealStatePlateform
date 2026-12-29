@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
 import { createTestDatabase } from '../test/database.js';
 import { withWelcomeCredits } from './lib/credits.js';
 import jwt from 'jsonwebtoken';
@@ -200,6 +201,39 @@ test('auth, private documents, file signatures, upload limits and cleanup', asyn
       for (let i = 0; i < 5; i++) assert.equal((await failedLogin(first)).status, 401);
       assert.equal((await failedLogin(first)).status, 429);
       assert.equal((await failedLogin({ 'x-real-ip': '2001:db8::1' })).status, 401);
+    });
+    await t.test('seeker and broker share ten registration attempts per IP without blocking login', async () => {
+      process.env.VERCEL = '1';
+      const firstIp = '192.0.2.70';
+      const submit = (route, body, ip = firstIp, language = 'en') => fetch(`${base}/api/auth/${route}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': ip, 'Accept-Language': language },
+        body: JSON.stringify(body),
+      });
+      const seeker = { name: 'Rate limit fixture', phone: 'fixture-one', password: randomUUID() };
+      const newSeeker = { ...seeker, phone: 'fixture-two' };
+      for (let i = 0; i < 5; i++) {
+        assert.equal((await submit('register/seeker', seeker)).status, i === 0 ? 201 : 409);
+        assert.equal((await submit('register/broker', {})).status, 400);
+      }
+
+      const before = await prisma.user.count();
+      const blocked = await submit('register/seeker', newSeeker);
+      assert.equal(blocked.status, 429);
+      const retryAfter = Number(blocked.headers.get('retry-after'));
+      assert.ok(retryAfter > 0 && retryAfter <= 900);
+      assert.deepEqual(await blocked.json(), {
+        success: false, code: 'REGISTRATION_RATE_LIMITED',
+        message: 'Too many registration attempts. Please try again later.',
+      });
+      const broker = await submit('register/broker', {}, firstIp, 'ar');
+      assert.equal(broker.status, 429);
+      const error = await broker.json();
+      assert.equal(error.code, 'REGISTRATION_RATE_LIMITED');
+      assert.match(error.message, /محاولات التسجيل/);
+      assert.equal(await prisma.user.count(), before);
+      assert.equal((await submit('login', seeker)).status, 200);
+      assert.equal((await submit('register/seeker', newSeeker, '192.0.2.71')).status, 201);
     });
     await t.test('spoofed content and mismatched extensions are rejected', async () => {
       assert.equal((await upload('images', 'images', 'fake.png', 'not an image', ownerToken)).status, 400);
