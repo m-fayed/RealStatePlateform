@@ -102,17 +102,15 @@ export function serializeConversation(row, viewerId) {
 }
 
 // Public-facing broker shape for the /api/brokers/:id endpoint.
-// Excludes password, status, rejectionReason — those are admin-only.
+// The public query selects phone only for active viewers. Never expose email or documents.
 export function serializeBrokerPublic(user) {
   if (!user) return null;
   return {
     id: user.id,
     name: user.name,
-    phone: user.phone,
-    email: user.email,
+    ...(user.phone !== undefined && { phone: user.phone }),
     is_approved: user.status === 'active',
     ad_license_no: user.adLicense,
-    license_image_url: user.licenseImageUrl,
     created_at: user.createdAt,
   };
 }

@@ -1,6 +1,34 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../lib/prisma.js';
 
+// Public pages stay readable when credentials are absent, expired or inactive.
+export async function brokerContactAccess(req, res, next) {
+  res.set('Cache-Control', 'private, no-store');
+  res.vary('Authorization');
+  req.canViewBrokerPhone = false;
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return next();
+
+  let payload;
+  try {
+    payload = jwt.verify(header.slice(7), process.env.JWT_SECRET);
+  } catch {
+    return next();
+  }
+  if (typeof payload?.sub !== 'string' || !payload.sub) return next();
+
+  try {
+    const viewer = await prisma.user.findFirst({
+      where: { id: payload.sub, status: 'active' },
+      select: { id: true },
+    });
+    req.canViewBrokerPhone = !!viewer;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 // Verifies the JWT, loads the user, attaches it to req.user.
 // Use on any route that requires the caller to be logged in.
 export async function requireAuth(req, res, next, inactiveBrokerError = null) {

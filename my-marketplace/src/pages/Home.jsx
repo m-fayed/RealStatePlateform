@@ -2,6 +2,7 @@ import { cityLabel } from '../i18n/language';
 import { formatNumber } from '../utils/formatters';
 import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect } from 'react';
+import { useAuth } from '../hooks/useAuth';
 import { useNavigate } from 'react-router-dom';
 import { listingsService } from '../services';
 import ListingCard from '../components/ListingCard';
@@ -47,6 +48,7 @@ function CardSkeleton() {
 export default function Home() {
   const { t: translate } = useLanguage();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -72,7 +74,7 @@ export default function Home() {
       } finally { if (!cancelled) setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [filters]);
+  }, [filters, isAuthenticated]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();

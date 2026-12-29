@@ -78,7 +78,7 @@ export async function listListings(req, res, next) {
     const rank = new Map(rankedIds.map((id, index) => [id, index]));
     const rows = await prisma.listing.findMany({
       where: { id: { in: rankedIds } },
-      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      include: { broker: { select: { name: true, phone: req.canViewBrokerPhone === true, status: true } } },
     });
 
     // Prisma's IN query does not preserve input order; restore the SQL ranking.
@@ -120,7 +120,7 @@ export async function getListing(req, res, next) {
     const { id } = req.params;
     const row = await prisma.listing.findFirst({
       where: { id, status: { not: 'deleted' }, moderationStatus: 'approved', broker: { status: 'active' } },
-      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      select: { status: true },
     });
     if (!row || row.status === 'deleted') {
       return res.status(404).json({ success: false, message: 'Listing not found' });
@@ -130,7 +130,7 @@ export async function getListing(req, res, next) {
     const updated = await prisma.listing.update({
       where: { id },
       data: { viewsCount: { increment: 1 } },
-      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      include: { broker: { select: { name: true, phone: req.canViewBrokerPhone === true, status: true } } },
     });
 
     res.json({ success: true, listing: serializeListing(updated) });

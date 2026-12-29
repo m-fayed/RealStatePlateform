@@ -1,7 +1,7 @@
 import { useFeedbackState } from '../hooks/useFeedbackState';
 import { useLanguage } from '../hooks/useLanguage';
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services';
 import { LicenseUploadField } from '../components/UploadFields';
@@ -22,6 +22,9 @@ const VALUE_PROPS = (translate) => ([
 export default function Auth() {
   const { t: translate } = useLanguage();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnTo = typeof state?.returnTo === 'string' && /^\/(listings|brokers)\/[\w-]+\/?$/.test(state.returnTo)
+    ? state.returnTo : '/';
   const { login } = useAuth();
 
   const [mode, setMode] = useState('login');
@@ -57,7 +60,7 @@ export default function Auth() {
       const response = await authService.login(formData.phone, formData.password);
       if (response.data.success) {
         login(response.data.user, response.data.token);
-        navigate('/');
+        navigate(returnTo);
       }
     } catch (err) {
       setError(err.response?.data?.message || translate('incorrectLoginDetails'));
@@ -79,7 +82,7 @@ export default function Auth() {
       });
       if (response.data.success) {
         login(response.data.user, response.data.token);
-        navigate('/');
+        navigate(returnTo);
       }
     } catch (err) {
       setError(err.response?.data?.message || translate('couldNotCreateAccount'));

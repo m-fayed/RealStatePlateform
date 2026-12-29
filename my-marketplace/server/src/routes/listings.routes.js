@@ -11,14 +11,14 @@ import {
   listMyListings,
   changeListingStatus,
 } from '../controllers/listings.controller.js';
-import { requireAuth, requireRole } from '../middleware/auth.middleware.js';
+import { brokerContactAccess, requireAuth, requireRole } from '../middleware/auth.middleware.js';
 
 const router = Router();
 
-router.get('/', listListings);
+router.get('/', brokerContactAccess, listListings);
 router.get('/new-count', countNewListings);
 router.get('/mine', requireAuth, requireRole('broker'), listMyListings);
-router.get('/:id', getListing);
+router.get('/:id', brokerContactAccess, getListing);
 router.post('/', requireAuth, requireRole('broker'), createListing);
 router.put('/:id', requireAuth, requireRole('broker'), updateListing);
 router.patch('/:id/status', requireAuth, requireRole('broker'), changeListingStatus);

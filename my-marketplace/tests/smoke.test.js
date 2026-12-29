@@ -74,6 +74,30 @@ test('broker dashboard enables Boost only for public listings and explains why i
   }
 });
 
+test('broker contact requires both a session and a returned phone, with bilingual sign-in links', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    const session = { isAuthenticated: true };
+    const contact = { phone: 'fixture' };
+    for (const [language, prompt] of [['en', 'Sign in to contact'], ['ar', 'سجّل الدخول للتواصل']]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      for (const [auth, data] of [[{}, {}], [session, {}], [{}, contact]]) {
+        const guest = renderScreen('contact', auth, data);
+        assert.match(guest, /href="\/auth"/);
+        assert.ok(guest.includes(prompt));
+        assert.doesNotMatch(guest, /Contact details/);
+      }
+      assert.equal(renderScreen('contact', session, contact), 'Contact details');
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
+});
+
 test('mobile filters render collapsed with an active-filter count', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
   const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

@@ -108,6 +108,71 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.equal((await request('PATCH', `/admin/brokers/${broker.id}/suspension`, admin, { suspended: false })).status, 200);
       assert.equal((await request('GET', '/listings')).body.listings.length, 1);
     });
+    const privateFields = { email: 'broker@example.invalid', licenseImageUrl: 'https://example.invalid/license' };
+    await prisma.user.update({ where: { id: broker.id }, data: privateFields });
+    for (const [viewer, credential, showPhone] of [
+      ['guest', null, false],
+      ['invalid token', 'not-a-token', false],
+      ['expired token', jwt.sign({ sub: buyer.id }, process.env.JWT_SECRET, { expiresIn: -60 }), false],
+      ['inactive account', token(pending), false],
+      ['missing account', token({ id: 'missing' }), false],
+      ['active seeker', token(buyer), true],
+      ['broker owner', token(broker), true],
+      ['admin', token(admin), true],
+    ]) {
+      await t.test(`public broker privacy for ${viewer}`, async () => {
+        const forbidden = ['email', 'broker_email', 'license_image_url', 'licenseImageUrl'];
+        if (!showPhone) forbidden.push('phone', 'broker_phone');
+        function checkFields(value) {
+          if (!value || typeof value !== 'object') return;
+          for (const [key, child] of Object.entries(value)) {
+            assert.ok(!forbidden.includes(key), `Unexpected public field: ${key}`);
+            checkFields(child);
+          }
+        }
+        async function read(route) {
+          const response = await fetch(`${base}${route}`, {
+            headers: credential ? { Authorization: `Bearer ${credential}` } : {},
+          });
+          assert.equal(response.status, 200);
+          assert.equal(response.headers.get('cache-control'), 'private, no-store');
+          assert.match(response.headers.get('vary'), /\bAuthorization\b/i);
+          const data = await response.json();
+          checkFields(data);
+          return data;
+        }
+        const { listings } = await read('/listings');
+        const detail = await read(`/listings/${listing.id}`);
+        const profile = (await read(`/brokers/${broker.id}`)).broker;
+        assert.equal(profile.ad_license_no, broker.adLicense);
+        if (showPhone) assert.equal(profile.phone, broker.phone);
+        for (const row of [listings[0], detail.listing, profile.listings[0]]) {
+          assert.equal(row.id, listing.id);
+          assert.equal(row.ad_license_no, listing.ad_license_no);
+          if (showPhone) assert.equal(row.broker_phone, broker.phone);
+        }
+      });
+    }
+    await t.test('own profile and protected admin responses retain broker contact fields', async () => {
+      const own = (await request('GET', '/auth/me', broker)).body.user;
+      assert.equal(own.phone, broker.phone);
+      assert.equal(own.email, privateFields.email);
+      assert.equal(own.licenseImageUrl, privateFields.licenseImageUrl);
+      const brokers = (await request('GET', '/admin/brokers', admin)).body.brokers;
+      const managed = brokers.find((row) => row.id === broker.id);
+      assert.equal(managed.phone, broker.phone);
+      assert.equal(managed.email, privateFields.email);
+      const applicant = await prisma.user.update({
+        where: { id: pending.id }, data: { ...privateFields, email: 'pending@example.invalid' },
+      });
+      const registrations = (await request('GET', '/admin/registrations', admin)).body.registrations;
+      const registration = registrations.find((row) => row.id === pending.id);
+      assert.equal(registration.phone, applicant.phone);
+      assert.equal(registration.email, applicant.email);
+      assert.equal(registration.license_image_url, applicant.licenseImageUrl);
+      assert.equal((await request('GET', '/listings/mine', broker)).body.listings[0].broker_phone, broker.phone);
+      assert.equal((await request('GET', '/admin/listings', admin)).body.listings[0].broker_phone, broker.phone);
+    });
     await t.test('new listing counts follow approval time and public visibility', async () => {
       const route = '/listings/new-count';
       const since = new Date(Date.now() - 60_000);
