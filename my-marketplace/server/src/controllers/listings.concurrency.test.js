@@ -52,10 +52,72 @@ test('parallel creates and boosts cannot overspend, and failed writes refund the
       assert.equal(await prisma.listing.count(), 1);
     });
     const first = await prisma.listing.findFirstOrThrow();
+    await prisma.listing.update({ where: { id: first.id }, data: { moderationStatus: 'approved' } });
     const second = await prisma.listing.create({ data: {
       brokerId: broker.id, title: 'Second property', propertyType: 'apartment', offerType: 'sale',
-      price: 100, city: 'Cairo', adLicenseNo: 'TEST-LICENSE',
+      price: 100, city: 'Cairo', adLicenseNo: 'TEST-LICENSE', moderationStatus: 'approved',
     } });
+    const boost = () => post(`/listings/${first.id}/boost`, { type: 'badge' });
+    const setListing = (data) => prisma.listing.update({ where: { id: first.id }, data });
+    const available = { moderationStatus: 'approved', status: 'active' };
+    await prisma.user.update({ where: { id: broker.id }, data: { listingCredits: 60 } });
+    for (const state of ['pending', 'rejected', 'hidden', 'sold', 'rented', 'deleted']) {
+      await t.test(`boost rejects ${state} without spending credits`, async () => {
+        const field = ['pending', 'rejected', 'hidden'].includes(state) ? 'moderationStatus' : 'status';
+        await setListing({ ...available, [field]: state });
+        const before = await balance();
+        const response = await boost();
+        if (state === 'deleted') {
+          assert.ok(response.status >= 400 && response.status < 500);
+        } else {
+          assert.equal(response.status, 409);
+          assert.equal(response.body.code, 'BOOST_NOT_ELIGIBLE');
+        }
+        assert.equal(await balance(), before);
+      });
+    }
+    await setListing(available);
+    await t.test('boost rechecks broker status after authentication', async () => {
+      await prisma.user.update({ where: { id: broker.id }, data: { status: 'suspended' } });
+      const before = await balance();
+      assert.equal((await boost()).status, 409);
+      assert.equal(await balance(), before);
+      await prisma.user.update({ where: { id: broker.id }, data: { status: 'active' } });
+    });
+    await t.test('a concurrent hide commits while the boost waits, without charging', async () => {
+      const before = await balance();
+      let pendingBoost;
+      await prisma.$transaction(async (tx) => {
+        await tx.listing.update({ where: { id: first.id }, data: { moderationStatus: 'hidden' } });
+        pendingBoost = boost();
+        // Commit only after PostgreSQL confirms the request is blocked by this transaction.
+        const deadline = Date.now() + 3000;
+        while (Date.now() < deadline) {
+          const [row] = await tx.$queryRaw`
+            SELECT EXISTS (SELECT FROM pg_locks WHERE NOT granted
+              AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`;
+          if (row.waiting) return;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        assert.fail('Boost did not wait for the listing update');
+      });
+      assert.equal((await pendingBoost).status, 409);
+      assert.equal(await balance(), before);
+      await setListing(available);
+    });
+    await t.test('approved active listing is charged once per boost and re-boost replaces the tier', async () => {
+      const before = await balance();
+      const badge = await boost();
+      assert.equal(badge.status, 200);
+      assert.equal(badge.body.listing.feature_type, 'badge');
+      assert.equal(await balance(), before - 20);
+      const top = await post(`/listings/${first.id}/boost`, { type: 'top', duration_days: 3 });
+      assert.equal(top.status, 200);
+      assert.equal(top.body.listing.feature_type, 'top');
+      assert.ok(Date.parse(top.body.listing.featured_until) < Date.parse(badge.body.listing.featured_until));
+      assert.equal(await balance(), before - 50);
+      await setListing({ isFeatured: false, featureType: null, featuredUntil: null });
+    });
     await t.test('two boosts with credits for one badge', async () => {
       await prisma.user.update({ where: { id: broker.id }, data: { listingCredits: 20 } });
       await checkRace([post(`/listings/${first.id}/boost`, { type: 'badge' }), post(`/listings/${second.id}/boost`, { type: 'badge' })], 0);

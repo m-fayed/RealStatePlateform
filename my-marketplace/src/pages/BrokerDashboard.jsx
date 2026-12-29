@@ -24,6 +24,26 @@ function StatCard({ icon, label, value, accent }) {
   );
 }
 
+export function BoostButton({ listing, busy, onBoost }) {
+  const { t } = useLanguage();
+  const eligible = listing.moderation_status === 'approved' && listing.status === 'active' && listing.broker?.is_approved === true;
+  const reasonId = `boost-reason-${listing.id}`;
+  return (
+    <>
+      <button
+        disabled={!eligible || busy}
+        aria-describedby={eligible ? undefined : reasonId}
+        onClick={(e) => {
+          e.stopPropagation();
+          onBoost(listing);
+        }}
+        className="rounded-lg bg-amber-500/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur enabled:hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+      > {t('boost')} </button>
+      {!eligible && <p id={reasonId} className="order-last w-full text-xs text-slate-600 dark:text-slate-300">{t('boostPublicOnly')}</p>}
+    </>
+  );
+}
+
 export default function BrokerDashboard() {
   const { t: translate } = useLanguage();
   const navigate = useNavigate();
@@ -216,13 +236,7 @@ export default function BrokerDashboard() {
                     <option value="active">{translate('available')}</option>
                     {listing.offer_type === 'sale' ? <option value="sold">{translate('sold')}</option> : <option value="rented">{translate('rented')}</option>}
                   </select>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setBoostingListing(listing);
-                    }}
-                    className="rounded-lg bg-amber-500/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur hover:bg-amber-600"
-                  > {translate('boost')} </button>
+                  <BoostButton listing={listing} busy={busy === listing.id} onBoost={setBoostingListing} />
                   <button
                     onClick={(e) => {
                       e.stopPropagation();

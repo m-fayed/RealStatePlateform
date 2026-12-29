@@ -4,6 +4,7 @@ export const messageTranslations = {
   'Invalid or expired token': 'رمز الدخول غير صالح أو انتهت صلاحيته',
   'User no longer exists': 'لم يعد هذا الحساب موجوداً',
   'Account is not active': 'الحساب غير نشط',
+  'Boost requires an approved, available listing and an active broker account.': 'تتطلب الترقية إعلانًا مقبولًا ومتاحًا وحساب مسوّق نشطًا.',
   'Forbidden': 'غير مسموح لك بتنفيذ هذا الإجراء',
   'Too many files': 'عدد الملفات أكبر من الحد المسموح',
   'No files uploaded': 'لم يتم رفع أي ملفات',

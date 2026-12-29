@@ -50,6 +50,30 @@ test('frontend renders authentication, listing editing and protected content', a
   } finally { await server.close(); }
 });
 
+test('broker dashboard enables Boost only for public listings and explains why in both languages', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    const listing = { moderation_status: 'approved', status: 'active', broker: { is_approved: true } };
+    for (const [language, dictionary] of [['en', en], ['ar', ar]]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      const enabled = renderScreen('boost', {}, listing);
+      assert.doesNotMatch(enabled, /<button[^>]* disabled=/);
+      assert.ok(!enabled.includes(dictionary.boostPublicOnly));
+      for (const state of [{ moderation_status: 'pending' }, { status: 'sold' }, { broker: { is_approved: false } }]) {
+        const disabled = renderScreen('boost', {}, { ...listing, ...state });
+        assert.match(disabled, /<button[^>]* disabled=/);
+        assert.ok(disabled.includes(dictionary.boostPublicOnly));
+      }
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
+});
+
 test('mobile filters render collapsed with an active-filter count', async () => {
   const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
   const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');

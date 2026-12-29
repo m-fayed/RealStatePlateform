@@ -3,7 +3,7 @@ import prisma from '../lib/prisma.js';
 
 // Verifies the JWT, loads the user, attaches it to req.user.
 // Use on any route that requires the caller to be logged in.
-export async function requireAuth(req, res, next) {
+export async function requireAuth(req, res, next, inactiveBrokerError = null) {
   try {
     const header = req.headers.authorization || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -23,6 +23,9 @@ export async function requireAuth(req, res, next) {
       return res.status(401).json({ success: false, message: 'User no longer exists' });
     }
     if (user.status !== 'active') {
+      if (user.role === 'broker' && inactiveBrokerError) {
+        return res.status(inactiveBrokerError.status).json(inactiveBrokerError.body);
+      }
       return res.status(403).json({ success: false, message: 'Account is not active' });
     }
 

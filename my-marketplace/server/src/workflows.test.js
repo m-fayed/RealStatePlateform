@@ -26,8 +26,9 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
     });
     const base = `http://127.0.0.1:${server.address().port}/api`;
-    const request = async (method, route, account, body) => {
+    const request = async (method, route, account, body, language = 'en') => {
       const response = await fetch(`${base}${route}`, { method, headers: {
+        'Accept-Language': language,
         'Content-Type': 'application/json', ...(account ? { Authorization: `Bearer ${token(account)}` } : {}),
       }, ...(body ? { body: JSON.stringify(body) } : {}) });
       return { status: response.status, body: await response.json() };
@@ -90,6 +91,15 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       assert.equal((await request('PATCH', `/admin/brokers/${broker.id}/suspension`, admin, { suspended: true })).status, 200);
       assert.equal((await request('GET', '/auth/me', broker)).status, 403);
       assert.equal((await request('GET', '/listings/mine', broker)).status, 403);
+      const balance = async () => (await prisma.user.findUniqueOrThrow({ where: { id: broker.id } })).listingCredits;
+      const before = await balance();
+      for (const language of ['en', 'ar']) {
+        const boost = await request('POST', `/listings/${listing.id}/boost`, broker, { type: 'badge' }, language);
+        assert.equal(boost.status, 409);
+        assert.equal(boost.body.code, 'BOOST_NOT_ELIGIBLE');
+        assert.match(boost.body.message, language === 'ar' ? /الترقية/ : /Boost/);
+        assert.equal(await balance(), before);
+      }
       assert.equal((await request('GET', '/listings')).body.listings.length, 0);
       assert.equal((await request('GET', `/brokers/${broker.id}`)).status, 404);
       assert.equal((await request('GET', `/listings/${listing.id}`)).status, 404);

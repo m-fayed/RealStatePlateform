@@ -7,6 +7,7 @@ import {
   updateListing,
   deleteListing,
   boostListing,
+  boostIneligible,
   listMyListings,
   changeListingStatus,
 } from '../controllers/listings.controller.js';
@@ -22,6 +23,7 @@ router.post('/', requireAuth, requireRole('broker'), createListing);
 router.put('/:id', requireAuth, requireRole('broker'), updateListing);
 router.patch('/:id/status', requireAuth, requireRole('broker'), changeListingStatus);
 router.delete('/:id', requireAuth, requireRole('broker'), deleteListing);
-router.post('/:id/boost', requireAuth, requireRole('broker'), boostListing);
+const requireBoostAuth = (req, res, next) => requireAuth(req, res, next, boostIneligible);
+router.post('/:id/boost', requireBoostAuth, requireRole('broker'), boostListing);
 
 export default router;

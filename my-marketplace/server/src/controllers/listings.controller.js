@@ -276,6 +276,15 @@ const boostSchema = z.object({
   duration_days: z.coerce.number().int().optional(),
 });
 
+export const boostIneligible = {
+  status: 409,
+  body: {
+    success: false,
+    code: 'BOOST_NOT_ELIGIBLE',
+    message: 'Boost requires an approved, available listing and an active broker account.',
+  },
+};
+
 export async function boostListing(req, res, next) {
   try {
     const { id } = req.params;
@@ -292,17 +301,26 @@ export async function boostListing(req, res, next) {
       });
     }
 
-    const existing = await prisma.listing.findUnique({ where: { id } });
-    if (!existing || existing.status === 'deleted') {
-      return res.status(404).json({ success: false, message: 'Listing not found' });
-    }
-    if (existing.brokerId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'You do not own this listing' });
-    }
-
     const featuredUntil = new Date(Date.now() + option.durationDays * 24 * 60 * 60 * 1000);
 
-    const { updated, creditsRemaining } = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
+      // Hold both rows through the debit and boost so neither status can change under us.
+      const [listing] = await tx.$queryRaw`
+        SELECT l."brokerId", l.status, l."moderationStatus", b.status AS "brokerStatus"
+        FROM "User" b JOIN "Listing" l ON l."brokerId" = b.id
+        WHERE l.id = ${id}
+        FOR UPDATE OF b, l
+      `;
+      if (!listing || listing.status === 'deleted') {
+        return { status: 404, body: { success: false, message: 'Listing not found' } };
+      }
+      if (listing.brokerId !== req.user.id) {
+        return { status: 403, body: { success: false, message: 'You do not own this listing' } };
+      }
+      if (listing.moderationStatus !== 'approved' || listing.status !== 'active' || listing.brokerStatus !== 'active') {
+        return boostIneligible;
+      }
+
       const creditsRemaining = await spendCredits(tx, req.user.id, option.cost);
       const updated = await tx.listing.update({
         where: { id },
@@ -316,15 +334,16 @@ export async function boostListing(req, res, next) {
       return { updated, creditsRemaining };
     });
 
+    if (result.status) return res.status(result.status).json(result.body);
     res.json({
       success: true,
-      listing: serializeListing(updated),
+      listing: serializeListing(result.updated),
       boost: {
         type: option.type,
         duration_days: option.durationDays,
         cost: option.cost,
       },
-      credits_remaining: creditsRemaining,
+      credits_remaining: result.creditsRemaining,
     });
   } catch (err) {
     if (err instanceof InsufficientCreditsError) {
