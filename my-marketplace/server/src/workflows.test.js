@@ -4,6 +4,7 @@ import process from 'node:process';
 import { createTestDatabase } from '../test/database.js';
 import jwt from 'jsonwebtoken';
 import { serializeBrokerPublic } from './lib/serializers.js';
+import { listingParams, readListingFilters } from './lib/publicSearch.js';
 
 test('listing ownership, moderation, suspension and paginated read receipts', async (t) => {
   const previous = { JWT_SECRET: process.env.JWT_SECRET };
@@ -199,6 +200,56 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
         assert.equal((await countSince(since)).body.count, 0);
         assert.equal((await moderate(listing.id, 'approve')).status, 200);
       }
+    });
+    await t.test('public search filters on approved listings', async (t) => {
+      const search = async (params) => {
+        const response = await request('GET', `/listings?${new URLSearchParams(params)}`);
+        assert.equal(response.status, 200);
+        return response.body.listings.map((row) => row.property_type);
+      };
+      for (const [type, rooms, area, price] of [
+        ['studio', 1, 'مدينة نصر', 100], ['penthouse', 4, 'Nasr City West', 200],
+        ['clinic', 3, 'حي آمنة ٦', 300], ['land', null, null, 400],
+      ]) {
+        await t.test(`create, approve and find ${type}`, async () => {
+          const created = await request('POST', '/listings', broker, {
+            title: `Filter test ${type}`, property_type: type, offer_type: 'rent',
+            city: 'القاهرة', rooms, area, price,
+          });
+          assert.equal(created.status, 201);
+          assert.deepEqual(await search({ property_type: type }), []);
+          assert.equal((await moderate(created.body.listing.id, 'approve')).status, 200);
+          assert.deepEqual(await search({ property_type: type }), [type]);
+        });
+      }
+      await t.test('rooms is inclusive and excludes unknowns', async () => {
+        assert.deepEqual(await search({ rooms: 3, sort: 'price_asc' }), ['penthouse', 'clinic']);
+        assert.deepEqual(await search({ min_rooms: 4 }), ['penthouse']);
+        assert.deepEqual(await search({ rooms: 5 }), []);
+      });
+      await t.test('area uses bilingual aliases, normalization and literal substrings', async () => {
+        for (const area of ['مدينه نصر', 'NASR CITY']) {
+          assert.deepEqual(await search({ area, sort: 'price_desc' }), ['penthouse', 'studio']);
+        }
+        assert.deepEqual(await search({ neighborhood: 'حى إمنة 6' }), ['clinic']);
+        assert.deepEqual(await search({ area: 'west' }), ['penthouse']);
+        assert.deepEqual(await search({ area: '%' }), []);
+      });
+      await t.test('combined filters survive a shared URL and keep the same results', async () => {
+        const selected = { city: 'القاهرة', area: 'مدينة نصر', rooms: '3', q: 'filter test',
+          property_type: 'penthouse', offer_type: 'rent', min_price: '150', max_price: '200', sort: 'price_desc' };
+        const url = new URL(`https://example.invalid/?${listingParams(selected)}`);
+        const restored = readListingFilters(new URL(url.href).searchParams, ['القاهرة']);
+        assert.deepEqual(restored, selected);
+        assert.deepEqual(await search(selected), ['penthouse']);
+        assert.deepEqual(await search(restored), await search(selected));
+        assert.deepEqual(await search({ rooms: 3, area: 'Nasr City' }), ['penthouse']);
+        assert.deepEqual(await search({ ...selected, area: 'Maadi' }), []);
+      });
+      await t.test('malformed filters are ignored without losing valid fields', async () => {
+        assert.deepEqual(await search('rooms=2.5&min_price=bad&max_price=Infinity&area=%00&property_type=bogus&q=clinic'), ['clinic']);
+        assert.deepEqual(await search('rooms=1&rooms=5&min_price=200&max_price=1&q=studio'), ['studio']);
+      });
     });
     await t.test('database boost ranking includes an old listing beyond the newest 100', async () => {
       const newest = new Date('2026-12-01T00:00:00.000Z');

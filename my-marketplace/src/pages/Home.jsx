@@ -1,9 +1,10 @@
 import { cityLabel } from '../i18n/language';
 import { formatNumber } from '../utils/formatters';
 import { useLanguage } from '../hooks/useLanguage';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { listingParams, readListingFilters } from '../../server/src/lib/publicSearch';
 import { listingsService } from '../services';
 import ListingCard from '../components/ListingCard';
 import FilterPanel from '../components/FilterPanel';
@@ -16,7 +17,11 @@ const QUICK_TYPES = (translate) => ([
   { value: 'duplex', label: translate('duplex'), icon: '🏠' },
   { value: 'shop', label: translate('shop'), icon: '🛍️' },
   { value: 'office', label: translate('office'), icon: '🏬' },
-  { value: 'warehouse', label: translate('warehouse'), icon: '🏭' }
+  { value: 'warehouse', label: translate('warehouse'), icon: '🏭' },
+  { value: 'studio', label: translate('studio'), icon: '🛋️' },
+  { value: 'penthouse', label: translate('penthouse'), icon: '🌇' },
+  { value: 'clinic', label: translate('clinic'), icon: '🏥' },
+  { value: 'land', label: translate('land'), icon: '🏞️' }
 ]);
 
 const TRUST_ITEMS = (translate) => ([
@@ -51,16 +56,23 @@ export default function Home() {
   const { isAuthenticated } = useAuth();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filters, setFilters] = useState({
-    city: '',
-    property_type: '',
-    offer_type: '',
-    min_price: '',
-    max_price: '',
-    sort: 'newest',
-    q: ''
-  });
+  const searchInput = useRef(null);
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readListingFilters(params, CITIES), [params]);
+
+  useEffect(() => {
+    const restore = () => { searchInput.current.value = searchInput.current.defaultValue; };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, []);
+
+  const changeFilter = (key, value, replace = false) => {
+    const next = { ...filters, [key]: value };
+    // Keep the other bound while a multi-digit price is still being typed.
+    if (next.min_price && next.max_price && Number(next.min_price) > Number(next.max_price)) return;
+    setParams(listingParams(next), { replace });
+    return true;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -78,24 +90,12 @@ export default function Home() {
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setFilters((prev) => ({ ...prev, q: searchQuery }));
-  };
-
-  const setQuickType = (type) => {
-    setFilters((prev) => ({ ...prev, property_type: type }));
+    changeFilter('q', searchInput.current.value.trim());
   };
 
   const resetFilters = () => {
-    setSearchQuery('');
-    setFilters({
-      city: '',
-      property_type: '',
-      offer_type: '',
-      min_price: '',
-      max_price: '',
-      sort: 'newest',
-      q: ''
-    });
+    searchInput.current.value = '';
+    setParams({});
   };
 
   return (
@@ -137,8 +137,9 @@ export default function Home() {
                 </svg>
                 <input
                   type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  key={filters.q}
+                  ref={searchInput}
+                  defaultValue={filters.q}
                   placeholder={translate('searchPropertiesNeighborhoodsOrDescriptions')}
                   className="w-full bg-transparent py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
                 />
@@ -146,7 +147,7 @@ export default function Home() {
               <div className="hidden h-8 w-px bg-slate-200 dark:bg-slate-700 sm:block" />
               <select
                 value={filters.city}
-                onChange={(e) => setFilters((p) => ({ ...p, city: e.target.value }))}
+                onChange={(e) => changeFilter('city', e.target.value)}
                 className="rounded-xl bg-transparent px-3 py-2.5 text-sm text-slate-700 dark:text-slate-200 focus:outline-none"
               >
                 <option value="">{translate('allCities')}</option>
@@ -164,7 +165,7 @@ export default function Home() {
                 return (
                   <button
                     key={t.value || 'all'}
-                    onClick={() => setQuickType(t.value)}
+                    onClick={() => changeFilter('property_type', t.value)}
                     className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition ${
                       active
                         ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow'
@@ -203,7 +204,7 @@ export default function Home() {
         <div className="grid grid-cols-1 gap-4 sm:gap-8 lg:grid-cols-[280px_1fr]">
           {/* Filters */}
           <aside>
-            <FilterPanel filters={filters} setFilters={setFilters} />
+            <FilterPanel filters={filters} onChange={changeFilter} onReset={resetFilters} />
           </aside>
 
           {/* Listings grid */}
@@ -231,7 +232,7 @@ export default function Home() {
                   <ListingCard
                     key={listing.id}
                     listing={listing}
-                    onClick={() => navigate(`/listings/${listing.id}`)}
+                    onClick={() => navigate(`/listings/${listing.id}`, { state: { search: params.toString() } })}
                   />
                 ))}
               </div>

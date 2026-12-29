@@ -2,7 +2,7 @@ import { cityLabel } from '../i18n/language';
 import { formatNumber } from '../utils/formatters';
 import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useLocation, useParams, useNavigate } from 'react-router-dom';
 import { listingsService } from '../services';
 import { formatCurrency, timeAgo } from '../utils/formatters';
 import { useAuth } from '../hooks/useAuth';
@@ -63,6 +63,8 @@ export default function ListingDetail() {
   const { t: translate } = useLanguage();
   const { id } = useParams();
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const returnHome = () => navigate({ pathname: '/', search: state?.search || '' });
   const { isAuthenticated } = useAuth();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -98,7 +100,7 @@ export default function ListingDetail() {
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-slate-800 text-3xl">🔎</div>
         <h2 className="mt-4 text-xl font-bold text-slate-900 dark:text-slate-100">{translate('listingNotFound')}</h2>
         <p className="mt-1 text-meta">{translate('theListingMayHaveBeenDeletedOr')}</p>
-        <button onClick={() => navigate('/')} className="btn-brand mt-6">{translate('backToHome')}</button>
+        <button onClick={returnHome} className="btn-brand mt-6">{translate('backToHome')}</button>
       </div>
     );
   }
@@ -111,7 +113,7 @@ export default function ListingDetail() {
     <div className="page-container py-6 sm:py-8">
       {/* Breadcrumb */}
       <nav className="mb-5 flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
-        <button onClick={() => navigate('/')} className="transition hover:text-slate-900 dark:hover:text-slate-100">{translate('home')}</button>
+        <button onClick={returnHome} className="transition hover:text-slate-900 dark:hover:text-slate-100">{translate('home')}</button>
         <span className="text-slate-300">/</span>
         <span className="text-slate-700 dark:text-slate-200">{cityLabel(listing.city)}</span>
         <span className="text-slate-300">/</span>

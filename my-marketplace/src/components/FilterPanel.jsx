@@ -2,17 +2,31 @@ import { formatNumber } from '../utils/formatters';
 import { cityLabel } from '../i18n/language';
 import { useLanguage } from '../hooks/useLanguage';
 import { CITIES } from '../constants/api';
-import { useState } from 'react';
+import { PROPERTY_TYPES } from '../../server/src/lib/publicSearch';
+import { useEffect, useState } from 'react';
 
-const PROPERTY_TYPES = (translate) => ([
-  { value: '', label: translate('all') },
-  { value: 'apartment', label: translate('apartment') },
-  { value: 'villa', label: translate('villa') },
-  { value: 'duplex', label: translate('duplex') },
-  { value: 'shop', label: translate('shop') },
-  { value: 'office', label: translate('office') },
-  { value: 'warehouse', label: translate('warehouse') }
-]);
+// Preserve partial input while typing and group each edit into one history entry.
+function FilterInput({ value, onChange, ...props }) {
+  const [draft, setDraft] = useState(null);
+  useEffect(() => {
+    const restore = () => setDraft(null);
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, []);
+  return (
+    <input
+      {...props}
+      value={draft?.text ?? value}
+      onChange={(e) => {
+        const text = e.target.value;
+        const applied = onChange(text, draft?.applied);
+        setDraft({ text, applied: applied || draft?.applied });
+      }}
+      onBlur={() => setDraft(null)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    />
+  );
+}
 
 const OFFER_TYPES = (translate) => ([
   { value: '', label: translate('all') },
@@ -20,27 +34,16 @@ const OFFER_TYPES = (translate) => ([
   { value: 'rent', label: translate('forRent') }
 ]);
 
-export default function FilterPanel({ filters, setFilters }) {
+export default function FilterPanel({ filters, onChange, onReset }) {
   const { t: translate } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const handleFilterChange = (key, value) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
-  };
-
-  const handleReset = () => {
-    setFilters({
-      city: '',
-      property_type: '',
-      offer_type: '',
-      min_price: '',
-      max_price: '',
-      sort: 'newest',
-      q: ''
-    });
-  };
+  const roomOptions = ['1', '2', '3', '4', '5', '6'];
+  if (filters.rooms && !roomOptions.includes(filters.rooms)) roomOptions.push(filters.rooms);
 
   const activeCount = [
     filters.city,
+    filters.area,
+    filters.rooms,
     filters.property_type,
     filters.offer_type,
     filters.min_price,
@@ -86,7 +89,7 @@ export default function FilterPanel({ filters, setFilters }) {
             return (
               <button
                 key={o.value || 'all'}
-                onClick={() => handleFilterChange('offer_type', o.value)}
+                onClick={() => onChange('offer_type', o.value)}
                 className={`segmented-item ${active ? 'segmented-item-active' : ''}`}
               >
                 {o.label}
@@ -100,7 +103,7 @@ export default function FilterPanel({ filters, setFilters }) {
         <label className="label-base">{translate('city76')}</label>
         <select
           value={filters.city}
-          onChange={(e) => handleFilterChange('city', e.target.value)}
+          onChange={(e) => onChange('city', e.target.value)}
           className="input-base"
         >
           <option value="">{translate('allCities')}</option>
@@ -111,14 +114,35 @@ export default function FilterPanel({ filters, setFilters }) {
       </div>
 
       <div className="mb-3 lg:mb-5">
+        <label htmlFor="search-area" className="label-base">{translate('neighborhood')}</label>
+        <FilterInput
+          id="search-area"
+          type="text"
+          maxLength={200}
+          value={filters.area}
+          onChange={(value, replace) => onChange('area', value, replace)}
+          className="input-base"
+        />
+      </div>
+
+      <div className="mb-3 lg:mb-5">
+        <label htmlFor="search-rooms" className="label-base">{translate('minimumRooms')}</label>
+        <select id="search-rooms" value={filters.rooms} onChange={(e) => onChange('rooms', e.target.value)} className="input-base">
+          <option value="">{translate('all')}</option>
+          {roomOptions.map((count) => <option key={count} value={count} dir="ltr">{count}+</option>)}
+        </select>
+      </div>
+
+      <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('propertyType78')}</label>
         <select
           value={filters.property_type}
-          onChange={(e) => handleFilterChange('property_type', e.target.value)}
+          onChange={(e) => onChange('property_type', e.target.value)}
           className="input-base"
         >
-          {PROPERTY_TYPES(translate).map((t) => (
-            <option key={t.value || 'all'} value={t.value}>{t.label}</option>
+          <option value="">{translate('all')}</option>
+          {PROPERTY_TYPES.map((type) => (
+            <option key={type} value={type}>{translate(type)}</option>
           ))}
         </select>
       </div>
@@ -126,20 +150,22 @@ export default function FilterPanel({ filters, setFilters }) {
       <div className="mb-3 lg:mb-5">
         <label className="label-base">{translate('priceRange')} <span className="font-normal text-slate-400">{translate('egp')}</span></label>
         <div className="grid grid-cols-2 gap-2">
-          <input
+          <FilterInput
             type="number"
+            min="0"
             inputMode="numeric"
             placeholder={translate('from')}
             value={filters.min_price}
-            onChange={(e) => handleFilterChange('min_price', e.target.value)}
+            onChange={(value, replace) => onChange('min_price', value, replace)}
             className="input-base"
           />
-          <input
+          <FilterInput
             type="number"
+            min="0"
             inputMode="numeric"
             placeholder={translate('to')}
             value={filters.max_price}
-            onChange={(e) => handleFilterChange('max_price', e.target.value)}
+            onChange={(value, replace) => onChange('max_price', value, replace)}
             className="input-base"
           />
         </div>
@@ -149,16 +175,17 @@ export default function FilterPanel({ filters, setFilters }) {
         <label className="label-base">{translate('sortBy')}</label>
         <select
           value={filters.sort}
-          onChange={(e) => handleFilterChange('sort', e.target.value)}
+          onChange={(e) => onChange('sort', e.target.value)}
           className="input-base"
         >
           <option value="newest">{translate('newestFirst')}</option>
+          <option value="oldest">{translate('oldestFirst')}</option>
           <option value="price_asc">{translate('priceLowToHigh')}</option>
           <option value="price_desc">{translate('priceHighToLow')}</option>
         </select>
       </div>
 
-      <button onClick={handleReset} className="btn-secondary w-full"> {translate('reset')} </button>
+      <button onClick={onReset} className="btn-secondary w-full"> {translate('reset')} </button>
       </div>
     </div>
   );

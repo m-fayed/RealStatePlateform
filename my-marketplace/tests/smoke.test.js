@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { build, createServer } from 'vite';
 import { en, ar } from '../src/i18n/dictionaries.js';
+import { listingParams, readListingFilters } from '../server/src/lib/publicSearch.js';
 
 test('theme is resolved in the head before paint, with saved choices taking precedence', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -90,6 +91,45 @@ test('broker contact requires both a session and a returned phone, with bilingua
         assert.doesNotMatch(guest, /Contact details/);
       }
       assert.equal(renderScreen('contact', session, contact), 'Contact details');
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
+});
+
+test('invalid search URLs ignore individual bad values and keep valid fields', () => {
+  const defaults = readListingFilters(new URLSearchParams());
+  for (const invalid of ['rooms=-1', 'rooms=3.5', 'rooms=2147483648', 'rooms=2&rooms=4',
+    'city=unknown', 'property_type=unknown', 'offer_type=other', 'min_price=NaN', 'max_price=-2',
+    'min_price=20&max_price=10', 'sort=other', 'area=%00', 'area=%E0%A4', 'extra=ignored']) {
+    const restored = readListingFilters(new URLSearchParams(invalid + '&q=valid'), [ar.cairo]);
+    assert.deepEqual(restored, { ...defaults, q: 'valid' });
+    assert.equal(listingParams(restored).toString(), 'q=valid');
+  }
+});
+
+test('Home restores bilingual search controls and quick types from a shared URL', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    const selected = { city: ar.cairo, area: 'Nasr City', rooms: '3', property_type: 'clinic',
+      offer_type: 'rent', min_price: '50', max_price: '500', q: 'مكتب + office', sort: 'price_desc' };
+    const route = '/?' + listingParams(selected);
+    for (const [language, dictionary] of [['en', en], ['ar', ar]]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      const page = renderScreen('filters', {}, { route });
+      assert.ok(page.includes(language === 'ar' ? 'الحد الأدنى للغرف' : 'Minimum rooms'));
+      assert.ok(page.includes(language === 'ar' ? 'الحي' : 'Neighborhood'));
+      assert.ok(page.includes('selected="">3+</option>'));
+      for (const value of [selected.city, 'clinic', 'price_desc']) assert.ok(page.includes(`value="${value}" selected=""`));
+      for (const value of [selected.q, selected.area, '50', '500']) assert.ok(page.includes(`value="${value}"`));
+      for (const type of ['apartment', 'villa', 'duplex', 'shop', 'office', 'warehouse', 'studio', 'penthouse', 'clinic', 'land']) {
+        assert.ok(page.includes(`>${dictionary[type]}</option>`));
+        assert.ok(page.split('<aside>')[0].includes(dictionary[type]));
+      }
     }
   } finally {
     if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);

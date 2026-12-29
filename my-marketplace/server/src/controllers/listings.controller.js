@@ -4,7 +4,8 @@ import prisma from '../lib/prisma.js';
 import { serializeListing } from '../lib/serializers.js';
 import { resolveBoost } from '../lib/boost.js';
 import { spendCredits, InsufficientCreditsError } from '../lib/credits.js';
-import { PROPERTY_TYPES, OFFER_TYPES, boostPriority } from '../lib/listingSearch.js';
+import { PROPERTY_TYPES, OFFER_TYPES, boostPriority, neighborhoodCondition } from '../lib/listingSearch.js';
+import { readListingFilters } from '../lib/publicSearch.js';
 
 const createSchema = z.object({
   title: z.string().trim().min(3).max(200),
@@ -30,22 +31,17 @@ function formatZodError(err) {
 // GET /api/listings — public, with filters.
 export async function listListings(req, res, next) {
   try {
-    const {
-      city,
-      property_type,
-      offer_type,
-      min_price,
-      max_price,
-      q,
-      broker_id,
-      sort = 'newest',
-    } = req.query;
+    const { city, property_type, offer_type, area, rooms, min_price, max_price, q, sort } =
+      readListingFilters(new URL(req.originalUrl, 'http://localhost').searchParams);
+    const { broker_id } = req.query;
 
     const conditions = [Prisma.sql`l."status" = 'active' AND l."moderationStatus" = 'approved' AND b."status" = 'active'`];
     if (city) conditions.push(Prisma.sql`l."city" = ${String(city)}`);
     if (property_type) conditions.push(Prisma.sql`l."propertyType" = ${String(property_type)}`);
     if (offer_type) conditions.push(Prisma.sql`l."offerType" = ${String(offer_type)}`);
     if (broker_id) conditions.push(Prisma.sql`l."brokerId" = ${String(broker_id)}`);
+    if (rooms) conditions.push(Prisma.sql`l."rooms" >= ${Number(rooms)}`);
+    if (area) conditions.push(neighborhoodCondition(area));
     if (min_price || max_price) {
       if (min_price) conditions.push(Prisma.sql`l."price" >= ${Number(min_price)}`);
       if (max_price) conditions.push(Prisma.sql`l."price" <= ${Number(max_price)}`);

@@ -6,7 +6,7 @@ import BrokerContact from '../src/components/BrokerContact';
 import { BoostButton } from '../src/pages/BrokerDashboard';
 import CreateListingForm from '../src/components/CreateListingForm';
 import ListingCard from '../src/components/ListingCard';
-import FilterPanel from '../src/components/FilterPanel';
+import Home from '../src/pages/Home';
 import ProtectedRoute from '../src/components/ProtectedRoute';
 import { LanguageProvider } from '../src/context/LanguageContext';
 
@@ -18,9 +18,10 @@ export function renderScreen(screen, auth = {}, listingState = {}) {
     boost: <BoostButton listing={{ ...listing, ...listingState }} onBoost={() => {}} />,
     edit: <CreateListingForm listing={listing} onCancel={() => {}} onSuccess={() => {}} />,
     card: <ListingCard listing={listing} onClick={() => {}} />,
-    filters: <FilterPanel filters={{ city: '', property_type: '', offer_type: '', min_price: '', max_price: '', sort: 'newest', q: '' }} setFilters={() => {}} />,
-    activeFilters: <FilterPanel filters={{ city: 'القاهرة', property_type: 'villa', offer_type: '', min_price: '', max_price: '', sort: 'newest', q: '' }} setFilters={() => {}} />,
+    filters: <Home />,
+    activeFilters: <Home />,
     protected: <ProtectedRoute requiredRole="broker"><p>Protected broker content</p></ProtectedRoute>,
   };
-  return renderToStaticMarkup(<LanguageProvider><MemoryRouter><AuthContext.Provider value={{ isAuthenticated: false, user: null, loading: false, ...auth }}>{screens[screen]}</AuthContext.Provider></MemoryRouter></LanguageProvider>);
+  const route = screen === 'activeFilters' ? '/?city=القاهرة&property_type=villa' : listingState.route || '/';
+  return renderToStaticMarkup(<LanguageProvider><MemoryRouter initialEntries={[route]}><AuthContext.Provider value={{ isAuthenticated: false, user: null, loading: false, ...auth }}>{screens[screen]}</AuthContext.Provider></MemoryRouter></LanguageProvider>);
 }
