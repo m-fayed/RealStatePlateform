@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
 import { serializeListing } from '../lib/serializers.js';
 import { resolveBoost } from '../lib/boost.js';
-import { spendCredits, InsufficientCreditsError } from '../lib/credits.js';
+import { spendCredits, InsufficientCreditsError, markFirstApproval } from '../lib/credits.js';
 import { PROPERTY_TYPES, OFFER_TYPES, boostPriority, neighborhoodCondition } from '../lib/listingSearch.js';
 import { readListingFilters } from '../lib/publicSearch.js';
 
@@ -26,6 +26,28 @@ const updateSchema = createSchema.partial().extend({ images: z.array(z.string().
 
 function formatZodError(err) {
   return err.issues.map((i) => `${i.path.join('.') || 'body'}: ${i.message}`).join(', ');
+}
+
+const creditFields = { brokerId: true, firstApprovedAt: true, refundedAt: true };
+
+function refundEligible({ status, moderationStatus, brokerId, credit }) {
+  return status === 'active' && moderationStatus === 'rejected' &&
+    credit?.brokerId === brokerId && credit.firstApprovedAt === null && credit.refundedAt === null;
+}
+
+// Serialize decisions about the next state with all other listing writes.
+async function mutateOwnedListing(req, res, mutate) {
+  const { id } = req.params;
+  const result = await prisma.$transaction(async (tx) => {
+    const [listing] = await tx.$queryRaw`
+      SELECT id, "brokerId", status, "moderationStatus", "offerType"
+      FROM "Listing" WHERE id = ${id} FOR UPDATE`;
+    if (!listing || listing.status === 'deleted') return { error: 404, message: 'Listing not found' };
+    if (listing.brokerId !== req.user.id) return { error: 403, message: 'You do not own this listing' };
+    return mutate(tx, listing);
+  });
+  if (result.error) return res.status(result.error).json({ success: false, message: result.message });
+  res.json({ success: true, ...result });
 }
 
 // GET /api/listings — public, with filters.
@@ -174,6 +196,7 @@ export async function createListing(req, res, next) {
         },
         include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
       });
+      await tx.listingCredit.create({ data: { listingId: created.id, brokerId: req.user.id } });
       return { created, creditsRemaining };
     });
 
@@ -199,39 +222,31 @@ export async function updateListing(req, res, next) {
       return res.status(400).json({ success: false, message: formatZodError(parsed.error) });
     }
 
-    const existing = await prisma.listing.findUnique({ where: { id } });
-    if (!existing || existing.status === 'deleted') {
-      return res.status(404).json({ success: false, message: 'Listing not found' });
-    }
-    if (existing.brokerId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'You do not own this listing' });
-    }
-
     const d = parsed.data;
-    const data = {};
-    if (d.title !== undefined) data.title = d.title;
-    if (d.description !== undefined) data.description = d.description;
-    if (d.property_type !== undefined) data.propertyType = d.property_type;
-    if (d.offer_type !== undefined) data.offerType = d.offer_type;
-    if (d.offer_type && d.offer_type !== existing.offerType && ['sold', 'rented'].includes(existing.status)) data.status = 'active';
-    if (d.price !== undefined) data.price = d.price;
-    if (d.city !== undefined) data.city = d.city;
-    if (d.area !== undefined) data.area = d.area;
-    if (d.size_sqm !== undefined) data.sizeSqm = d.size_sqm;
-    if (d.rooms !== undefined) data.rooms = d.rooms;
-    if (d.floor !== undefined) data.floor = d.floor;
-    if (d.images !== undefined) data.images = JSON.stringify(d.images);
-    if (d.ad_license_no !== undefined) data.adLicenseNo = d.ad_license_no;
-    // Changes must be reviewed again and cannot undo a moderator's hidden state.
-    data.moderationStatus = existing.moderationStatus === 'hidden' ? 'hidden' : 'pending';
+    await mutateOwnedListing(req, res, async (tx, existing) => {
+      const data = {};
+      if (d.title !== undefined) data.title = d.title;
+      if (d.description !== undefined) data.description = d.description;
+      if (d.property_type !== undefined) data.propertyType = d.property_type;
+      if (d.offer_type !== undefined) data.offerType = d.offer_type;
+      if (d.offer_type && d.offer_type !== existing.offerType && ['sold', 'rented'].includes(existing.status)) data.status = 'active';
+      if (d.price !== undefined) data.price = d.price;
+      if (d.city !== undefined) data.city = d.city;
+      if (d.area !== undefined) data.area = d.area;
+      if (d.size_sqm !== undefined) data.sizeSqm = d.size_sqm;
+      if (d.rooms !== undefined) data.rooms = d.rooms;
+      if (d.floor !== undefined) data.floor = d.floor;
+      if (d.images !== undefined) data.images = JSON.stringify(d.images);
+      if (d.ad_license_no !== undefined) data.adLicenseNo = d.ad_license_no;
+      // Changes must be reviewed again and cannot undo a moderator's hidden state.
+      data.moderationStatus = existing.moderationStatus === 'hidden' ? 'hidden' : 'pending';
 
-    const updated = await prisma.listing.update({
-      where: { id },
-      data,
-      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      const updated = await tx.listing.update({
+        where: { id }, data,
+        include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      });
+      return { listing: serializeListing(updated) };
     });
-
-    res.json({ success: true, listing: serializeListing(updated) });
   } catch (err) {
     next(err);
   }
@@ -243,9 +258,9 @@ export async function listMyListings(req, res, next) {
     const rows = await prisma.listing.findMany({
       where: { brokerId: req.user.id, status: { not: 'deleted' } },
       orderBy: { createdAt: 'desc' },
-      include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
+      include: { broker: { select: { id: true, name: true, phone: true, status: true } }, credit: { select: creditFields } },
     });
-    res.json({ success: true, listings: rows.map(serializeListing) });
+    res.json({ success: true, listings: rows.map((row) => ({ ...serializeListing(row), refund_eligible: refundEligible(row) })) });
   } catch (error) { next(error); }
 }
 
@@ -253,14 +268,15 @@ export async function changeListingStatus(req, res, next) {
   try {
     const parsed = z.object({ status: z.enum(['active', 'sold', 'rented']) }).safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ success: false, message: 'Invalid listing status' });
-    const listing = await prisma.listing.findUnique({ where: { id: req.params.id } });
-    if (!listing || listing.status === 'deleted') return res.status(404).json({ success: false, message: 'Listing not found' });
-    if (listing.brokerId !== req.user.id) return res.status(403).json({ success: false, message: 'You do not own this listing' });
-    if ((parsed.data.status === 'sold' && listing.offerType !== 'sale') || (parsed.data.status === 'rented' && listing.offerType !== 'rent')) {
-      return res.status(400).json({ success: false, message: 'Status does not match the offer type' });
-    }
-    const updated = await prisma.listing.update({ where: { id: listing.id }, data: { status: parsed.data.status } });
-    res.json({ success: true, listing: serializeListing(updated) });
+    await mutateOwnedListing(req, res, async (tx, listing) => {
+      if ((parsed.data.status === 'sold' && listing.offerType !== 'sale') || (parsed.data.status === 'rented' && listing.offerType !== 'rent')) {
+        return { error: 400, message: 'Status does not match the offer type' };
+      }
+      const { status } = parsed.data;
+      const updated = await tx.listing.update({ where: { id: listing.id }, data: { status } });
+      if (status === 'sold' || status === 'rented') await markFirstApproval(tx, listing.id);
+      return { listing: serializeListing(updated) };
+    });
   } catch (error) { next(error); }
 }
 
@@ -353,16 +369,28 @@ export async function boostListing(req, res, next) {
 export async function deleteListing(req, res, next) {
   try {
     const { id } = req.params;
-    const existing = await prisma.listing.findUnique({ where: { id } });
-    if (!existing || existing.status === 'deleted') {
-      return res.status(404).json({ success: false, message: 'Listing not found' });
-    }
-    if (existing.brokerId !== req.user.id) {
-      return res.status(403).json({ success: false, message: 'You do not own this listing' });
-    }
+    await mutateOwnedListing(req, res, async (tx, existing) => {
+      const credit = await tx.listingCredit.findUnique({ where: { listingId: id }, select: creditFields });
+      const eligible = refundEligible({ ...existing, credit });
+      const expected = req.query.expected_refund;
+      if (expected !== undefined && expected !== String(eligible)) {
+        return { error: 409, message: 'Refund eligibility changed. Please confirm deletion again.' };
+      }
+      await tx.listing.update({ where: { id }, data: { status: 'deleted' } });
+      if (!eligible) return { refund_issued: false };
 
-    await prisma.listing.update({ where: { id }, data: { status: 'deleted' } });
-    res.json({ success: true });
+      // A failed conditional update must also roll back the soft delete.
+      await tx.listingCredit.update({
+        where: { listingId: id, brokerId: existing.brokerId, firstApprovedAt: null, refundedAt: null },
+        data: { refundedAt: new Date() },
+      });
+      const broker = await tx.user.update({
+        where: { id: existing.brokerId },
+        data: { listingCredits: { increment: 1 } },
+        select: { listingCredits: true },
+      });
+      return { refund_issued: true, credits_remaining: broker.listingCredits };
+    });
   } catch (err) {
     next(err);
   }

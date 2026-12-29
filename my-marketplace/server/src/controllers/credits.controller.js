@@ -165,14 +165,23 @@ export async function purchaseCredits(req, res, next) {
   }
 }
 
-// GET /api/credits/transactions — the signed-in broker's own purchase history.
+// Keep refunds out of the purchase list, even for clients that only read transactions.
 export async function listMyTransactions(req, res, next) {
   try {
-    const rows = await prisma.transaction.findMany({
-      where: { brokerId: req.user.id },
-      orderBy: { createdAt: 'desc' },
+    const brokerId = req.user.id;
+    const [rows, refunds] = await Promise.all([
+      prisma.transaction.findMany({ where: { brokerId }, orderBy: { createdAt: 'desc' } }),
+      prisma.listingCredit.findMany({
+        where: { brokerId, refundedAt: { not: null } },
+        select: { listingId: true, refundedAt: true },
+        orderBy: { refundedAt: 'desc' },
+      }),
+    ]);
+    res.json({
+      success: true,
+      transactions: rows.map(serializeTransaction),
+      refunds: refunds.map(({ listingId, refundedAt }) => ({ listing_id: listingId, credits: 1, refunded_at: refundedAt })),
     });
-    res.json({ success: true, transactions: rows.map(serializeTransaction) });
   } catch (err) {
     next(err);
   }

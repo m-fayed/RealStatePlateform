@@ -1,11 +1,16 @@
+const policy = {
+  en: 'Rejection keeps your credit reserved. You can edit and resubmit for free. Delete a rejected listing to get 1 credit back once, only if it cost a credit and was never approved, sold or rented. No refund while pending, even after resubmission. Listings published before this feature are not eligible.',
+  ar: 'عند الرفض يظل الكريدت محجوزًا. تقدر تعدّل الإعلان وتبعته للمراجعة مجانًا. لو حذفت إعلانًا مرفوضًا يرجعلك كريدت واحد مرة واحدة فقط، بشرط أن يكون اتخصم عند النشر وألا يكون الإعلان اتقبل أو اتباع أو اتأجر قبل كده. مفيش استرداد أثناء المراجعة حتى بعد إعادة الإرسال. الإعلانات المنشورة قبل تفعيل الميزة غير مؤهلة للاسترداد.',
+};
+
 export const faq = {
   publishing: {
-    ar: 'نشر إعلان يتطلب حساب وسيط معتمد. بعد الموافقة على حسابك كوسيط، افتح لوحة التحكم واختر إضافة إعلان جديد. أدخل بيانات العقار وأرسل الإعلان للمراجعة. إنشاء الإعلان يكلف رصيدًا واحدًا ولا يظهر قبل الموافقة.',
-    en: 'Publishing requires an approved broker account. Once approved, open the dashboard, choose Add a new listing, enter the property details and submit for review. Creating a listing costs 1 credit. It goes public only after approval.',
+    ar: `نشر إعلان يتطلب حساب وسيط معتمد. افتح لوحة التحكم واختر إضافة إعلان جديد. أدخل بيانات العقار وأرسل الإعلان للمراجعة. إنشاء الإعلان يكلف رصيدًا واحدًا ولا يظهر قبل الموافقة. ${policy.ar}`,
+    en: `Publishing requires an approved broker account. Open the dashboard, choose Add a new listing, enter the property details and submit for review. Creating a listing costs 1 credit. It goes public only after approval. ${policy.en}`,
   },
   credits: {
-    ar: 'من لوحة التحكم اختر شراء رصيد، ثم اختر الباقة وطريقة الدفع المتاحة: 5 أرصدة مقابل 50 جنيهًا، أو 10 مقابل 90 جنيهًا، أو 20 مقابل 150 جنيهًا.',
-    en: 'Select Buy credits on the dashboard, then choose a package and an available payment method: 5 credits for 50 EGP, 10 for 90 EGP, or 20 for 150 EGP.',
+    ar: `من لوحة التحكم اختر شراء رصيد، ثم اختر الباقة وطريقة الدفع المتاحة: 5 أرصدة مقابل 50 جنيهًا، أو 10 مقابل 90 جنيهًا، أو 20 مقابل 150 جنيهًا. ${policy.ar}`,
+    en: `Select Buy credits on the dashboard, then choose a package and an available payment method: 5 credits for 50 EGP, 10 for 90 EGP, or 20 for 150 EGP. ${policy.en}`,
   },
   welcome: {
     ar: 'يحصل الوسيط على 3 أرصدة ترحيبية مجانية مرة واحدة بعد الموافقة على حسابه.',
@@ -16,8 +21,8 @@ export const faq = {
     en: 'Register as a broker, enter your details and license number, and upload a license image or PDF. Submit the registration for license review and account approval.',
   },
   review: {
-    ar: 'تحت المراجعة تعني أن الإعلان الجديد أو التعديل ينتظر قرار الإدارة. لا يظهر الإعلان للزوار قبل الموافقة. تابع حالته من لوحة التحكم.',
-    en: 'Under review means a new or edited listing is awaiting a decision. It is not public until approved. Check the listing status in your dashboard.',
+    ar: `تحت المراجعة تعني أن الإعلان الجديد أو التعديل ينتظر قرار الإدارة. لا يظهر الإعلان للزوار قبل الموافقة. تابع حالته من لوحة التحكم. ${policy.ar}`,
+    en: `Under review means a new or edited listing is awaiting a decision. It is not public until approved. Check the listing status in your dashboard. ${policy.en}`,
   },
   editing: {
     ar: 'من إعلاناتي في لوحة التحكم اختر تعديل، ثم احفظ التغييرات. يرجع الإعلان للمراجعة من دون خصم رصيد إضافي.',

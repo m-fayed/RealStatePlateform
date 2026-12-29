@@ -34,6 +34,7 @@ model User {
   conversationsAsBroker Conversation[] @relation("ConversationBroker")
   messagesSent          Message[]      @relation("MessageSender")
   transactions          Transaction[]  // broker only — credit purchase requests
+  listingCharges        ListingCredit[]
 
   @@index([role, status])
 }
@@ -67,11 +68,25 @@ model Listing {
   updatedAt    DateTime @updatedAt
 
   conversations Conversation[]
+  credit        ListingCredit?
 
   @@index([status, createdAt])
   @@index([city])
   @@index([propertyType])
   @@index([offerType])
+}
+
+// Only paid creations have a row. A soft delete preserves the refund history.
+model ListingCredit {
+  listingId       String    @id
+  listing         Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  brokerId        String
+  broker          User      @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  chargedAt       DateTime  @default(now())
+  firstApprovedAt DateTime?
+  refundedAt      DateTime?
+
+  @@index([brokerId, refundedAt])
 }
 
 // One conversation per (listing, buyer). The buyer is whoever clicked "Chat"

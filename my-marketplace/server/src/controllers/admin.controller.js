@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import prisma from '../lib/prisma.js';
-import { grantWelcomeCredits } from '../lib/credits.js';
+import { grantWelcomeCredits, markFirstApproval } from '../lib/credits.js';
 import { serializeTransaction, serializeListing } from '../lib/serializers.js';
 
 // Shape pending broker rows for the admin panel.
@@ -296,16 +296,23 @@ export async function moderateListing(req, res, next) {
     if (!parsed.success) return res.status(400).json({ success: false, message: 'Invalid moderation action or reason' });
     const statuses = { approve: 'approved', reject: 'rejected', hide: 'hidden' };
     const approving = parsed.data.action === 'approve';
-    const updated = await prisma.listing.updateMany({
-      where: { id: req.params.id, status: { not: 'deleted' } },
-      data: {
-        moderationStatus: statuses[parsed.data.action],
-        moderationReason: approving ? null : parsed.data.reason || null,
-        approvedAt: approving ? new Date() : null,
-      },
+    const { id } = req.params;
+    const row = await prisma.$transaction(async (tx) => {
+      const approvedAt = approving ? new Date() : null;
+      // UPDATE waits for concurrent edits/deletes and rechecks the status under lock.
+      const updated = await tx.listing.updateMany({
+        where: { id, status: { not: 'deleted' } },
+        data: {
+          moderationStatus: statuses[parsed.data.action],
+          moderationReason: approving ? null : parsed.data.reason || null,
+          approvedAt,
+        },
+      });
+      if (!updated.count) return null;
+      if (approving) await markFirstApproval(tx, id, approvedAt);
+      return tx.listing.findUniqueOrThrow({ where: { id } });
     });
-    if (!updated.count) return res.status(404).json({ success: false, message: 'Listing not found' });
-    const row = await prisma.listing.findUnique({ where: { id: req.params.id } });
+    if (!row) return res.status(404).json({ success: false, message: 'Listing not found' });
     res.json({ success: true, listing: serializeListing(row) });
   } catch (error) { next(error); }
 }

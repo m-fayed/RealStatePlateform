@@ -1,5 +1,6 @@
 import { useFeedbackState } from '../hooks/useFeedbackState';
 import { formatNumber } from '../utils/formatters';
+import { deletionConfirmation } from '../utils/listingCredit';
 import { useLanguage } from '../hooks/useLanguage';
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -88,13 +89,20 @@ export default function BrokerDashboard() {
     return () => { cancelled = true; };
   }, [translate, setError]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm(translate('areYouSureYouWantToDelete'))) return;
+  const handleDelete = async (listing) => {
+    const prompt = deletionConfirmation(listing);
+    if (!window.confirm(translate(prompt))) return;
+    setBusy(listing.id);
+    setError('');
     try {
-      await listingsService.delete(id);
-      setListings(listings.filter((l) => l.id !== id));
-    } catch {
-      alert(translate('couldNotDeleteListing'));
+      await listingsService.delete(listing.id, prompt === 'deleteWithRefund');
+      setListings((previous) => previous.filter((l) => l.id !== listing.id));
+      if (editingListing?.id === listing.id) setEditingListing(null);
+    } catch (error) {
+      await fetchMyListings();
+      setError(error.response?.status === 409 ? translate('refundChanged') : translate('couldNotDeleteListing'));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -238,9 +246,10 @@ export default function BrokerDashboard() {
                   </select>
                   <BoostButton listing={listing} busy={busy === listing.id} onBoost={setBoostingListing} />
                   <button
+                    disabled={busy === listing.id}
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleDelete(listing.id);
+                      handleDelete(listing);
                     }}
                     className="rounded-lg bg-red-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur hover:bg-red-700"
                   > {translate('delete')} </button>

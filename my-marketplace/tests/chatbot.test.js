@@ -57,6 +57,18 @@ test('recognizes FAQ topics in Arabic and English', () => {
   }
 });
 
+test('rejected listing FAQ explains the reservation and prospective refund in both languages', () => {
+  for (const question of ['My listing was rejected', 'إعلاني اترفض']) {
+    assert.equal(parseMessage(question).faqId, 'review');
+  }
+  for (const answer of [faq.review, faq.credits, faq.publishing]) {
+    assert.match(answer.en, /reserved.*resubmit for free.*rejected listing.*1 credit back once.*never approved, sold or rented/);
+    assert.match(answer.en, /No refund while pending.*before this feature are not eligible/);
+    assert.match(answer.ar, /محجوزًا.*مجانًا.*مرفوضًا.*مرة واحدة.*اتقبل أو اتباع أو اتأجر/);
+    assert.match(answer.ar, /مفيش استرداد أثناء المراجعة.*قبل تفعيل الميزة غير مؤهلة/);
+  }
+});
+
 test('FAQ catalog has Arabic and English answers and the required amounts', () => {
   for (const [id, answers] of Object.entries(faq)) {
     assert.ok(answers.ar, id);

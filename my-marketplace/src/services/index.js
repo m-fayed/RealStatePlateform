@@ -19,7 +19,7 @@ export const listingsService = {
   getById: (id) => apiClient.get(`/listings/${id}`),
   create: (data) => apiClient.post('/listings', data),
   update: (id, data) => apiClient.put(`/listings/${id}`, data),
-  delete: (id) => apiClient.delete(`/listings/${id}`),
+  delete: (id, expectedRefund) => apiClient.delete(`/listings/${id}`, { params: { expected_refund: expectedRefund } }),
   boost: (id, payload) => apiClient.post(`/listings/${id}/boost`, payload),
 };
 
@@ -32,7 +32,7 @@ export const creditsService = {
   getPackages: () => apiClient.get('/credits/packages'),
   // payload: { package, method, sender_number?, receipt_url? }
   purchase: (payload) => apiClient.post('/credits/purchase', payload),
-  // The signed-in broker's own purchase history.
+  // The signed-in broker's purchases and separate listing refunds.
   myTransactions: () => apiClient.get('/credits/transactions'),
 };
 

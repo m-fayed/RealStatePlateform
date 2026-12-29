@@ -9,6 +9,7 @@ import { downloadPrivateDocument } from '../services/documents';
 import { ReceiptUploadField } from '../components/UploadFields';
 import { formatDate } from '../utils/formatters';
 import { creditMethodLabels, visiblePaymentMethods } from '../utils/creditPayment';
+import { creditHistory } from '../utils/listingCredit';
 
 // Display mirror of server CREDIT_PACKAGES. The server is the source of truth
 // and re-validates the price/credits, so these are presentation-only.
@@ -215,6 +216,19 @@ function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccoun
 // ---------------------------------------------------------------------------
 // Page
 // ---------------------------------------------------------------------------
+export function ListingRefund({ entry }) {
+  const { t } = useLanguage();
+  return (
+    <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div>
+        <p className="font-bold">{t('listingRefund')}</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{formatDate(entry.created_at)}</p>
+      </div>
+      <strong dir="ltr" className="text-emerald-700 dark:text-emerald-300">+{formatNumber(entry.credits)}</strong>
+    </div>
+  );
+}
+
 export default function BuyCredits() {
   const { t: translate } = useLanguage();
   const navigate = useNavigate();
@@ -222,7 +236,7 @@ export default function BuyCredits() {
   const [error, setError] = useFeedbackState();
   const [success, setSuccess] = useFeedbackState();
   const [checkoutPkg, setCheckoutPkg] = useState(null);
-  const [transactions, setTransactions] = useState([]);
+  const [history, setHistory] = useState([]);
   const [loadingTx, setLoadingTx] = useState(true);
   const [mockPaymentsEnabled, setMockPaymentsEnabled] = useState(false);
   const [availableMethods, setAvailableMethods] = useState([]);
@@ -255,7 +269,7 @@ export default function BuyCredits() {
     if (!isBroker) return;
     try {
       const res = await creditsService.myTransactions();
-      if (res.data.success) setTransactions(res.data.transactions);
+      if (res.data.success) setHistory(creditHistory(res.data));
     } catch {
       /* non-blocking — history is a convenience panel */
     } finally {
@@ -266,7 +280,7 @@ export default function BuyCredits() {
   useEffect(() => {
     let cancelled = false;
     creditsService.myTransactions().then((response) => {
-      if (!cancelled) setTransactions(response.data.transactions);
+      if (!cancelled) setHistory(creditHistory(response.data));
     }).catch(() => { /* Purchase controls remain usable if history is unavailable. */ })
       .finally(() => { if (!cancelled) setLoadingTx(false); });
     return () => { cancelled = true; };
@@ -417,13 +431,13 @@ export default function BuyCredits() {
         ))}
       </div>
 
-      {/* Transaction history */}
+      {/* Credit history */}
       {isBroker && (
         <div className="mx-auto mt-8 max-w-3xl sm:mt-14">
           <header className="mb-4 flex items-end justify-between gap-4">
-            <h2 className="heading-section">{translate('creditPurchaseHistory')}</h2>
-            {transactions.length > 0 && (
-              <span className="text-meta">{formatNumber(transactions.length)} {translate('transactions')}</span>
+            <h2 className="heading-section">{translate('creditHistory')}</h2>
+            {history.length > 0 && (
+              <span className="text-meta">{formatNumber(history.length)} {translate('historyEntries')}</span>
             )}
           </header>
 
@@ -433,9 +447,9 @@ export default function BuyCredits() {
                 <div key={i} className="skeleton h-20 rounded-2xl" />
               ))}
             </div>
-          ) : transactions.length > 0 ? (
+          ) : history.length > 0 ? (
             <div className="space-y-3">
-              {transactions.map((tx) => (
+              {history.map((tx) => tx.isRefund ? <ListingRefund key={tx.id} entry={tx} /> : (
                 <div key={tx.id} className="card flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">

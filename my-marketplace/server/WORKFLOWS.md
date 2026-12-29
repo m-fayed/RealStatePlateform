@@ -1,9 +1,19 @@
 # Core workflows
 
-After updating, run from `server/`:
+Before pushing the reviewed code, run from `my-marketplace/server/` with the
+intended deployment database configured. Inspect the first read-only status:
+only `20261229000000_listing_credit` should be pending (a pending migration
+can give a nonzero exit). Stop for unexpected history, drift or errors.
 
-    npx prisma generate
+    npx prisma migrate status
     npx prisma migrate deploy
+    npx prisma migrate status
+    npx prisma generate
+
+Require an up-to-date second status and successful client generation before
+pushing. Drain older writers at cutover so they cannot miss an approval on a
+new charge. Do not seed, reset, or backfill. The deployment also regenerates
+the client. Listings created by the older version have no charge record.
 
 The additive moderation migration preserves approval for existing listings.
 New listings await review. Edits return a listing to pending review, except
@@ -21,6 +31,31 @@ Restoring a broker does not restore rejected/hidden listings.
   Sold applies to sale offers; rented applies to rent offers. Reopening does
   not change moderation approval. Changing the offer type of a closed listing
   reopens it while sending the edit for review.
+- `DELETE /api/listings/:id`: only an active, currently rejected listing with
+  an unrefunded charge and no prior approval, sale or rental returns one credit.
+  Rejection reserves the credit. Resubmission is free but pending deletion
+  does not refund. `/mine` returns `refund_eligible`; pass that boolean as
+  `?expected_refund=true|false` to cancel a stale confirmation (409). The server
+  rechecks eligibility under lock regardless of this optional parameter.
+  `/api/credits/transactions` returns separate `refunds` and `transactions`.
+
+## Rollback safeguard
+
+Leave the additive table in place. If old code has served writes after rollout,
+it may have approved listings without recording the event. **Before redeploying
+the new code**, pause writes, drain all instances, and run the following once
+against the affected database. This is a rollback-only safeguard, never part of
+normal deployment. The timestamp is a conservative disqualification marker,
+not proof of approval. Preserve all known timestamps and completed refunds.
+
+```sql
+UPDATE "ListingCredit"
+SET "firstApprovedAt" = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+WHERE "refundedAt" IS NULL AND "firstApprovedAt" IS NULL;
+```
+
+Verify the same predicate matches zero rows before redeploying. Resume writes
+only when all writers record approvals again. No balance adjustment is needed.
 
 ## Administration (active admin only)
 

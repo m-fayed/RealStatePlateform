@@ -4,6 +4,7 @@ import { AuthContext } from '../src/context/auth';
 import Auth from '../src/pages/Auth';
 import BrokerContact from '../src/components/BrokerContact';
 import { BoostButton } from '../src/pages/BrokerDashboard';
+import { ListingRefund } from '../src/pages/BuyCredits';
 import CreateListingForm from '../src/components/CreateListingForm';
 import ListingCard from '../src/components/ListingCard';
 import Home from '../src/pages/Home';
@@ -17,6 +18,8 @@ export function renderScreen(screen, auth = {}, listingState = {}) {
     contact: <BrokerContact phone={listingState.phone}>Contact details</BrokerContact>,
     boost: <BoostButton listing={{ ...listing, ...listingState }} onBoost={() => {}} />,
     edit: <CreateListingForm listing={listing} onCancel={() => {}} onSuccess={() => {}} />,
+    create: <CreateListingForm onCancel={() => {}} onSuccess={() => {}} />,
+    refund: <ListingRefund entry={listingState} />,
     card: <ListingCard listing={listing} onClick={() => {}} />,
     filters: <Home />,
     activeFilters: <Home />,

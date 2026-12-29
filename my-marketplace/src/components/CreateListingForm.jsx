@@ -260,6 +260,7 @@ export default function CreateListingForm({ listing, onCancel, onSuccess }) {
           <ImageDropzone urls={imageUrls} onUrlsChange={setImageUrls} />
         </FormSection>
 
+        {!listing && <p className="text-meta leading-relaxed">{translate('listingCreditPolicy')}</p>}
         <div className="flex flex-col gap-3 border-t border-slate-200/70 dark:border-slate-700/70 pt-6 sm:flex-row">
           <button type="submit" disabled={loading} className="btn-brand btn-lg flex-1">
             {loading ? translate('saving') : listing ? translate('saveChanges') : translate('submitForReview')}

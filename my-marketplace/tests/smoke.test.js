@@ -6,6 +6,7 @@ import path from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { build, createServer } from 'vite';
 import { en, ar } from '../src/i18n/dictionaries.js';
+import { creditHistory, deletionConfirmation } from '../src/utils/listingCredit.js';
 import { listingParams, readListingFilters } from '../server/src/lib/publicSearch.js';
 
 test('theme is resolved in the head before paint, with saved choices taking precedence', async () => {
@@ -49,6 +50,47 @@ test('frontend renders authentication, listing editing and protected content', a
     assert.match(renderScreen('protected', { isAuthenticated: true, user: { role: 'broker' } }), /Protected broker content/);
     assert.doesNotMatch(renderScreen('protected', { loading: true, isAuthenticated: true, user: { role: 'broker' } }), /Protected broker content/);
   } finally { await server.close(); }
+});
+
+test('only a server-confirmed refund gets a promise; pending explicitly warns about resubmission', () => {
+  assert.equal(deletionConfirmation({ moderation_status: 'rejected', refund_eligible: true }), 'deleteWithRefund');
+  for (const moderation_status of ['approved', 'hidden', 'rejected']) {
+    assert.equal(deletionConfirmation({ moderation_status, refund_eligible: false }), 'deleteWithoutRefund');
+    assert.equal(deletionConfirmation({ moderation_status }), 'deleteWithoutRefund');
+  }
+  const key = deletionConfirmation({ moderation_status: 'pending', refund_eligible: false });
+  assert.equal(key, 'deletePending');
+  assert.match(en[key], /under review.*not get a credit back.*previously rejected/);
+  assert.match(ar[key], /تحت المراجعة.*مش هيرجعلك الكريدت.*اترفض/);
+});
+
+test('new listing policy and non-payment refund history render in both languages', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    const transactions = [{ id: 'purchase', created_at: '2026-12-01T12:00:00Z' }];
+    const refunds = [{ listing_id: 'fixture', credits: 1, refunded_at: '2026-12-02T12:00:00Z' }];
+    const history = creditHistory({ transactions, refunds });
+    assert.deepEqual(history.map((row) => row.id), ['refund:fixture', 'purchase']);
+    assert.deepEqual(creditHistory({ transactions }), transactions);
+    for (const [language, policy, label] of [
+      ['en', 'For new listings: if yours is rejected before ever being approved, you can edit it for free, or delete it and get your credit back.', 'Credit refunded for deleting a rejected listing'],
+      ['ar', 'للإعلانات الجديدة: لو إعلانك اترفض قبل أي موافقة عليه، تقدر تعدّله مجانًا أو تمسحه ويرجعلك الكريدت.', 'استرداد كريدت بعد حذف إعلان مرفوض'],
+    ]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      assert.ok(renderScreen('create').split('<button type="submit"')[0].includes(policy));
+      assert.ok(!renderScreen('edit').includes(policy));
+      const refund = renderScreen('refund', {}, history[0]);
+      assert.ok(refund.includes(label));
+      assert.match(refund, /\+[1١]/);
+      assert.doesNotMatch(refund, /EGP|ج\.م/);
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
 });
 
 test('broker dashboard enables Boost only for public listings and explains why in both languages', async () => {

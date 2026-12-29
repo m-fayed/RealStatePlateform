@@ -60,6 +60,14 @@ export async function spendCredits(tx, userId, cost) {
   return user.listingCredits;
 }
 
+// The caller holds the listing row lock. Never create a charge for an older listing.
+export function markFirstApproval(tx, listingId, firstApprovedAt = new Date()) {
+  return tx.listingCredit.updateMany({
+    where: { listingId, firstApprovedAt: null },
+    data: { firstApprovedAt },
+  });
+}
+
 export const CREDIT_PACKAGES = {
   small: { credits: 5, price: 50 },
   medium: { credits: 10, price: 90 },

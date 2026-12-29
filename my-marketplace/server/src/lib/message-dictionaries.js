@@ -12,6 +12,7 @@ export const messageTranslations = {
   'Document access denied': 'غير مسموح لك بالوصول إلى المستند',
   'Broker not found': 'المسوق غير موجود',
   'Listing not found': 'الإعلان غير موجود',
+  'Refund eligibility changed. Please confirm deletion again.': 'تغيّرت أهلية استرداد الرصيد. يُرجى تأكيد الحذف مجددًا.',
   'since must be a valid ISO timestamp': 'يجب أن يكون تاريخ البداية صالحاً بتنسيق ISO',
   'No ad_license_no provided and broker has no license on file': 'أدخل رقم رخصة الإعلان؛ لا توجد رخصة مسجلة للمسوق',
   'You do not own this listing': 'هذا الإعلان لا يخص حسابك',
