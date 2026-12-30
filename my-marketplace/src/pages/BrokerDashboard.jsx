@@ -231,14 +231,25 @@ export default function BrokerDashboard() {
         ) : listings.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {listings.map((listing) => (
-              <div key={listing.id} className="group relative">
+              <div key={listing.id} className="group relative grid grid-cols-1 grid-rows-[1fr_auto]">
                 <ListingCard
                   listing={listing}
+                  showReviewBadge={false}
                   onClick={() => listing.moderation_status === 'approved' ? navigate(`/listings/${listing.id}`) : setEditingListing(listing)}
                 />
                 <div className="flex flex-wrap items-center gap-2 rounded-b-xl bg-white dark:bg-slate-900 p-3">
-                  <span className="text-xs">{({ pending: translate('underReview'), approved: translate('approved'), rejected: translate('rejected'), hidden: translate('hidden') })[listing.moderation_status]}</span>
-                  {listing.moderation_reason && <p className="w-full text-xs text-red-700 dark:text-red-300">{listing.moderation_reason}</p>}
+                  <div className="w-full">
+                    {listing.moderation_status === 'pending' && <span className="badge-warning">{translate('underReview')}</span>}
+                    {listing.moderation_status === 'approved' && <span className="badge-success">{translate('approved')}</span>}
+                    {listing.moderation_status === 'hidden' && <span className="badge-slate">{translate('hidden')}</span>}
+                    {listing.moderation_status === 'rejected' && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{translate('rejected')}</span>}
+                    {listing.moderation_reason && ['rejected', 'hidden'].includes(listing.moderation_status) && (
+                      <p className="mt-1 wrap-anywhere text-sm text-red-700 dark:text-red-300">
+                        {listing.moderation_status === 'rejected' && <strong>{translate('rejectionReason230')} </strong>}
+                        <bdi>{listing.moderation_reason}</bdi>
+                      </p>
+                    )}
+                  </div>
                   <button className="btn-secondary btn-sm" onClick={() => { setShowCreateForm(false); setEditingListing(listing); }}>{translate('edit')}</button>
                   <select aria-label={translate('listingStatus')} value={listing.status} disabled={busy === listing.id} onChange={(event) => changeStatus(listing, event.target.value)} className="rounded border p-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                     <option value="active">{translate('available')}</option>

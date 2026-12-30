@@ -20,7 +20,7 @@ const PROPERTY_LABELS = (translate) => ({
   land: translate('land')
 });
 
-export default function ListingCard({ listing, onClick }) {
+export default function ListingCard({ listing, onClick, showReviewBadge = true }) {
   const { t: translate } = useLanguage();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
@@ -102,7 +102,7 @@ export default function ListingCard({ listing, onClick }) {
         </div>
 
         {/* Admin review ribbon */}
-        {listing.broker?.is_approved === true && (
+        {showReviewBadge && listing.broker?.is_approved === true && (
         <div className="absolute bottom-3 end-3 inline-flex items-center gap-1 rounded-full bg-white/95 dark:bg-slate-900/95 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 backdrop-blur-md">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="20 6 9 17 4 12" />
