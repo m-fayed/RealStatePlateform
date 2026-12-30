@@ -58,18 +58,24 @@ test('shared demo logins require demo mode and survive reseeding', async (t) => 
         });
         await seed();
 
+        if (!demoEnabled) {
+          assert.deepEqual(await prisma.user.findMany({ select: { role: true, listingCredits: true } }), [
+            { role: 'admin', listingCredits: 0 },
+          ]);
+          for (const model of ['listing', 'listingCredit', 'transaction', 'conversation', 'message']) {
+            assert.equal(await prisma[model].count(), 0, model);
+          }
+          return;
+        }
+
         const rows = (model) => prisma[model].findMany({ orderBy: { id: 'asc' } });
         const broker = await prisma.user.findUniqueOrThrow({ where: { phone: '+200000000000' } });
         assert.equal(broker.id, id(2));
-        assert.equal(broker.listingCredits, demoEnabled ? 10 : 0);
-        assert.equal(await bcrypt.compare('demo1234', broker.password), demoEnabled);
+        assert.equal(broker.listingCredits, 10);
+        assert.ok(await bcrypt.compare('demo1234', broker.password));
         const seekers = (await rows('user')).filter((user) => user.role === 'seeker');
         const conversations = await rows('conversation');
         const messages = await rows('message');
-        if (!demoEnabled) {
-          assert.deepEqual([seekers.length, conversations.length, messages.length], [0, 0, 0]);
-          return;
-        }
 
         assert.equal(seekers.length, 1);
         const [seeker] = seekers;

@@ -49,7 +49,7 @@ async function main() {
     },
     });
 
-    if (await tx.listing.count() === 0) {
+    if (DEMO_MODE && await tx.listing.count() === 0) {
       let broker = await tx.user.findFirst({ where: { role: 'broker', status: 'active' } });
       const createDemoAccounts = DEMO_MODE && !broker;
       if (!broker) {

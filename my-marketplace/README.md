@@ -169,10 +169,10 @@ This baseline initializes an empty PostgreSQL database. It does not transfer
 existing data or migration bookkeeping from the former database. Preserve any
 existing data separately before choosing a cutover procedure.
 
-Seed creates the admin matching `ADMIN_PHONE` only if that phone does not exist;
-existing accounts and passwords are preserved. If the listings table is empty,
-it creates three approved, active demo listings using an active broker, or creates
-a demo broker if none exists. It never deletes existing data.
+By default, `npm run seed` creates only the configured admin if `ADMIN_PHONE` is
+unused. It preserves existing accounts and passwords and never deletes data.
+To opt in to sample data, set `DEMO_MODE=true` on the server before seeding an
+empty listings table. An unset flag or any other value leaves demo data off.
 
 Run in two terminals, both initially at `my-marketplace/`:
 
@@ -312,7 +312,8 @@ the account's name and email come from `ADMIN_NAME` and `ADMIN_EMAIL`. These
 credentials apply when the account is first created; rerunning seed preserves an
 existing account, including its password.
 
-When the listings table is empty, seed creates these approved, active examples
+With `DEMO_MODE=true` and an empty listings table, seed creates a pending broker,
+one pending listing and these three approved, active examples
 (prices in EGP; rent is monthly), using bundled demo photos from `public/demo`
 (see [public/demo/CREDITS.md](public/demo/CREDITS.md)):
 
@@ -335,9 +336,8 @@ fixed IDs preserved by the seed.
 Only the literal value `true` enables either flag. Never enable either flag in
 production. When the seed creates the demo broker with `DEMO_MODE=true`, it grants
 10 listing credits, creates the seeker and adds a conversation on the first
-apartment with one unread message for each participant. With demo mode off, the
-new demo broker receives a random password and zero credits. Seed preserves
-existing accounts and skips the shared logins when it reuses an active broker.
+apartment with one unread message for each participant. Seed preserves existing
+accounts and skips the shared logins when it reuses an active broker.
 For the buttons to appear, set `VITE_DEMO_MODE=true` before building the frontend.
 
 **Free-tier limits:** PostgreSQL data is shared across instances and survives
