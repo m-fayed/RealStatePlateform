@@ -34,7 +34,6 @@ export function serializeListing(row) {
     ad_license_no: row.adLicenseNo,
     status: row.status,
     moderation_status: row.moderationStatus,
-    moderation_reason: row.moderationReason,
     is_active: row.status === 'active' && row.moderationStatus === 'approved',
     views_count: row.viewsCount,
     is_featured: row.isFeatured ?? false,
@@ -43,6 +42,12 @@ export function serializeListing(row) {
     created_at: row.createdAt,
     updated_at: row.updatedAt,
   };
+}
+
+// Only for the listing owner or an admin.
+export function serializeListingWithReason(row) {
+  if (!row) return null;
+  return { ...serializeListing(row), moderation_reason: row.moderationReason };
 }
 
 // Compact user shape for chat counterparties — never includes password.

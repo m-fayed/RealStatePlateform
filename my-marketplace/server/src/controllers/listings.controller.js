@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma.js';
-import { serializeListing } from '../lib/serializers.js';
+import { serializeListing, serializeListingWithReason } from '../lib/serializers.js';
 import { resolveBoost } from '../lib/boost.js';
 import { spendCredits, InsufficientCreditsError, markFirstApproval } from '../lib/credits.js';
 import { PROPERTY_TYPES, OFFER_TYPES, boostPriority, neighborhoodCondition } from '../lib/listingSearch.js';
@@ -202,7 +202,7 @@ export async function createListing(req, res, next) {
 
     res.status(201).json({
       success: true,
-      listing: serializeListing(created),
+      listing: serializeListingWithReason(created),
       credits_remaining: creditsRemaining,
     });
   } catch (err) {
@@ -245,7 +245,7 @@ export async function updateListing(req, res, next) {
         where: { id }, data,
         include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
       });
-      return { listing: serializeListing(updated) };
+      return { listing: serializeListingWithReason(updated) };
     });
   } catch (err) {
     next(err);
@@ -260,7 +260,7 @@ export async function listMyListings(req, res, next) {
       orderBy: { createdAt: 'desc' },
       include: { broker: { select: { id: true, name: true, phone: true, status: true } }, credit: { select: creditFields } },
     });
-    res.json({ success: true, listings: rows.map((row) => ({ ...serializeListing(row), refund_eligible: refundEligible(row) })) });
+    res.json({ success: true, listings: rows.map((row) => ({ ...serializeListingWithReason(row), refund_eligible: refundEligible(row) })) });
   } catch (error) { next(error); }
 }
 
@@ -275,7 +275,7 @@ export async function changeListingStatus(req, res, next) {
       const { status } = parsed.data;
       const updated = await tx.listing.update({ where: { id: listing.id }, data: { status } });
       if (status === 'sold' || status === 'rented') await markFirstApproval(tx, listing.id);
-      return { listing: serializeListing(updated) };
+      return { listing: serializeListingWithReason(updated) };
     });
   } catch (error) { next(error); }
 }
@@ -349,7 +349,7 @@ export async function boostListing(req, res, next) {
     if (result.status) return res.status(result.status).json(result.body);
     res.json({
       success: true,
-      listing: serializeListing(result.updated),
+      listing: serializeListingWithReason(result.updated),
       boost: {
         type: option.type,
         duration_days: option.durationDays,

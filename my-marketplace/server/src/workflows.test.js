@@ -122,7 +122,7 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       ['admin', token(admin), true],
     ]) {
       await t.test(`public broker privacy for ${viewer}`, async () => {
-        const forbidden = ['email', 'broker_email', 'license_image_url', 'licenseImageUrl'];
+        const forbidden = ['email', 'broker_email', 'license_image_url', 'licenseImageUrl', 'moderation_reason', 'moderationReason'];
         if (!showPhone) forbidden.push('phone', 'broker_phone');
         function checkFields(value) {
           if (!value || typeof value !== 'object') return;
@@ -347,6 +347,39 @@ test('listing ownership, moderation, suspension and paginated read receipts', as
       const foreign = await prisma.message.create({ data: { conversationId: unrelated.id, senderId: other.id, body: 'Private' } });
       assert.equal((await request('GET', `/conversations/${id}/messages?cursor=${foreign.id}`, buyer)).status, 400);
       assert.equal((await request('GET', `/conversations/${id}/messages?cursor=missing`, buyer)).status, 400);
+    });
+    await t.test('only the owner and admin receive moderation reasons, even after a chat starts', async () => {
+      const { id } = await prisma.listing.create({ data: {
+        brokerId: broker.id, title: 'Privacy fixture', propertyType: 'apartment', offerType: 'sale',
+        price: 100, city: 'TestCity', adLicenseNo: 'TEST', moderationStatus: 'approved',
+        moderationReason: 'Reviewed', // Exercise a non-null reason even on public reads.
+      } });
+      function withoutReason({ status, body }, expected = 200) {
+        assert.equal(status, expected);
+        assert.doesNotMatch(JSON.stringify(body), /"moderation_reason"|"moderationReason"|"Reviewed"/);
+        return body;
+      }
+      for (const route of ['/listings?city=TestCity', '/assistant/listings?city=TestCity']) {
+        assert.equal(withoutReason(await request('GET', route)).listings[0].id, id);
+      }
+      assert.equal(withoutReason(await request('GET', `/listings/${id}`)).listing.id, id);
+      const profile = withoutReason(await request('GET', `/brokers/${broker.id}`)).broker;
+      assert.ok(profile.listings.some((row) => row.id === id));
+      const chat = withoutReason(await request('POST', '/conversations', buyer, { listing_id: id }), 201).conversation;
+      assert.equal(chat.listing.id, id);
+
+      const rejected = await moderate(id, 'reject');
+      assert.equal(rejected.status, 200);
+      const mine = (await request('GET', '/listings/mine', broker)).body.listings;
+      const managed = (await request('GET', '/admin/listings', admin)).body.listings;
+      for (const row of [rejected.body.listing, mine.find((r) => r.id === id), managed.find((r) => r.id === id)]) {
+        assert.equal(row.moderation_status, 'rejected');
+        assert.equal(row.moderation_reason, 'Reviewed');
+      }
+      const inbox = withoutReason(await request('GET', '/conversations', buyer)).conversations;
+      assert.equal(inbox.find((row) => row.id === chat.id).listing.id, id);
+      const detail = withoutReason(await request('GET', `/conversations/${chat.id}`, buyer));
+      assert.equal(detail.conversation.listing.id, id);
     });
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));

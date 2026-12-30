@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import prisma from '../lib/prisma.js';
 import { grantWelcomeCredits, markFirstApproval } from '../lib/credits.js';
-import { serializeTransaction, serializeListing } from '../lib/serializers.js';
+import { serializeTransaction, serializeListingWithReason } from '../lib/serializers.js';
 
 // Shape pending broker rows for the admin panel.
 function serializePendingBroker(user) {
@@ -286,7 +286,7 @@ export async function listModerationListings(_req, res, next) {
       where: { status: { not: 'deleted' } }, orderBy: { createdAt: 'desc' },
       include: { broker: { select: { id: true, name: true, phone: true, status: true } } },
     });
-    res.json({ success: true, listings: rows.map(serializeListing) });
+    res.json({ success: true, listings: rows.map(serializeListingWithReason) });
   } catch (error) { next(error); }
 }
 
@@ -313,6 +313,6 @@ export async function moderateListing(req, res, next) {
       return tx.listing.findUniqueOrThrow({ where: { id } });
     });
     if (!row) return res.status(404).json({ success: false, message: 'Listing not found' });
-    res.json({ success: true, listing: serializeListing(row) });
+    res.json({ success: true, listing: serializeListingWithReason(row) });
   } catch (error) { next(error); }
 }
