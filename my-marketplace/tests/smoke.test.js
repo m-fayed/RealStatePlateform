@@ -236,6 +236,36 @@ test('demo payment visibility and history labels follow the frontend flag in bot
   } finally { await server.close(); }
 });
 
+test('checkout reserves the instant demo button for an offered, selected demo method in both languages', async () => {
+  const server = await createServer({ server: { middlewareMode: true, hmr: false }, appType: 'custom' });
+  const oldStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  try {
+    const { renderScreen } = await server.ssrLoadModule('/tests/smoke-fixture.jsx');
+    const checkout = (availableMethods, demoMode) => renderScreen('checkout', {}, { availableMethods, demoMode });
+    for (const [language, dictionary] of [['en', en], ['ar', ar]]) {
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => language, setItem() {} } });
+      for (const html of [checkout([], false), checkout(['demo'], false)]) {
+        assert.ok(!html.includes(dictionary.instantDemoPayment));
+        assert.match(html, /<button[^>]* disabled=/);
+        assert.ok(html.includes(`>${dictionary.noPaymentMethodIsCurrentlyAvailable}</button>`));
+      }
+      const demo = checkout(['demo'], true);
+      assert.doesNotMatch(demo, /<button[^>]* disabled=/);
+      assert.ok(demo.includes(`>${dictionary.instantDemoPayment}</button>`));
+      for (const manual of ['vodafone_cash', 'instapay']) {
+        assert.ok(checkout([manual, 'demo'], true).includes(`>${dictionary.confirmPaymentRequest}</button>`));
+      }
+      for (const sandbox of ['card', 'fawry']) {
+        assert.ok(!checkout([sandbox], false).includes(dictionary.instantDemoPayment));
+      }
+    }
+  } finally {
+    if (oldStorage) Object.defineProperty(globalThis, 'localStorage', oldStorage);
+    else delete globalThis.localStorage;
+    await server.close();
+  }
+});
+
 test('production frontend bundles successfully with English LTR entry point', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'marketplace-smoke-build-'));
   try {

@@ -50,9 +50,11 @@ function StatusBadge({ status }) {
 // ---------------------------------------------------------------------------
 // Checkout modal — pick a payment method for the chosen package.
 // ---------------------------------------------------------------------------
-function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccount, onClose, onCompleted, onPending }) {
+export function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccount, onClose, onCompleted, onPending }) {
   const { t: translate } = useLanguage();
-  const [method, setMethod] = useState(availableMethods[0] || '');
+  const methods = visiblePaymentMethods(availableMethods, demoMode);
+  const [selectedMethod, setSelectedMethod] = useState(methods[0] || '');
+  const method = methods.includes(selectedMethod) ? selectedMethod : '';
   const [senderNumber, setSenderNumber] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -130,13 +132,13 @@ function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccoun
           {/* Method picker */}
           <p className="label-base">{translate('selectPaymentMethod')}</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {PAYMENT_METHODS(translate).filter((m) => visiblePaymentMethods(availableMethods, demoMode).includes(m.id)).map((m) => {
+            {PAYMENT_METHODS(translate).filter((m) => methods.includes(m.id)).map((m) => {
               const active = method === m.id;
               return (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMethod(m.id)}
+                  onClick={() => setSelectedMethod(m.id)}
                   className={`rounded-xl border p-3 text-start transition ${
                     active
                       ? 'border-brand-500 bg-brand-50 dark:bg-brand-950 ring-1 ring-brand-200 dark:ring-brand-800'
@@ -199,11 +201,13 @@ function CheckoutModal({ pkg, availableMethods, demoMode, wallet, instapayAccoun
             <button onClick={submit} disabled={submitting || !method} className="btn-brand flex-1">
               {submitting
                 ? translate('processing')
+                : !method
+                ? translate('noPaymentMethodIsCurrentlyAvailable')
                 : isManual
                 ? translate('confirmPaymentRequest')
                 : method === 'demo'
                 ? translate('instantDemoPayment')
-                : translate('instantDemoPaymentCountEgp', { p0: pkg.price })}
+                : translate('testPaymentCountEgp', { p0: pkg.price })}
             </button>
             <button onClick={onClose} disabled={submitting} className="btn-secondary flex-1"> {translate('cancel')} </button>
           </div>

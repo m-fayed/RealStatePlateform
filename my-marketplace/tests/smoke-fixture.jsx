@@ -4,7 +4,7 @@ import { AuthContext } from '../src/context/auth';
 import Auth from '../src/pages/Auth';
 import BrokerContact from '../src/components/BrokerContact';
 import { BoostButton } from '../src/pages/BrokerDashboard';
-import { ListingRefund } from '../src/pages/BuyCredits';
+import { CheckoutModal, ListingRefund } from '../src/pages/BuyCredits';
 import CreateListingForm from '../src/components/CreateListingForm';
 import ListingCard from '../src/components/ListingCard';
 import Home from '../src/pages/Home';
@@ -20,6 +20,7 @@ export function renderScreen(screen, auth = {}, listingState = {}) {
     edit: <CreateListingForm listing={listing} onCancel={() => {}} onSuccess={() => {}} />,
     create: <CreateListingForm onCancel={() => {}} onSuccess={() => {}} />,
     refund: <ListingRefund entry={listingState} />,
+    checkout: <CheckoutModal pkg={{ id: 'small', price: 50, credits: 5 }} {...listingState} />,
     card: <ListingCard listing={listing} onClick={() => {}} />,
     filters: <Home />,
     activeFilters: <Home />,
