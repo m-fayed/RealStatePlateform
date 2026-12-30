@@ -76,7 +76,7 @@ offers a retry instead of reporting that no listings matched.
 
 ## Requirements and setup
 
-Use Node.js **22.14+** (Node 22 is used in CI), npm and PostgreSQL (local or Neon).
+Use Node.js **22.14+**, npm and PostgreSQL (local or Neon).
 Install both applications; the server lint command shares ESLint
 packages installed at the frontend root, with its own Node-only configuration.
 
@@ -90,11 +90,24 @@ npm ci --prefix server
 Copy `.env.example` to `.env` and `server/.env.example` to `server/.env`. Do not
 overwrite an existing configuration. Set a long random `JWT_SECRET` on the server.
 
+### Frontend build-time variables
+
+Set these before building the frontend. Their values are public in the browser.
+Rebuild after changing them and keep secrets out of all `VITE_` variables.
+
 | Variable | Purpose/default |
 | --- | --- |
-| `VITE_API_URL` | Frontend API URL: `http://localhost:5002/api` |
-| `DEMO_MODE` | Server flag for shared demo accounts and instant demo payments. Only the exact value `true` enables it; keep it off in real production. |
-| `VITE_DEMO_MODE` | Frontend build flag for demo login buttons and the demo payment option. Must be exactly `true` alongside server `DEMO_MODE=true` for demo payments. |
+| `VITE_API_URL` | API base URL. Defaults to `http://localhost:5002/api` on localhost and `/api` on deployed sites. |
+| `VITE_CONTACT_EMAIL` | Public support address on the Contact page. Defaults to `support@example.com`. |
+| `VITE_DEMO_MODE` | Only `true` shows demo login buttons. The demo payment option also requires the server to offer it. |
+
+### Server-only variables
+
+Configure these for the API, Prisma, seed or server tests as applicable.
+
+| Variable | Purpose/default |
+| --- | --- |
+| `DEMO_MODE` | Only `true` enables demo seeding and instant demo payments through the API. Keep it off in production. |
 | `PORT` | API listener: `5002` |
 | `DATABASE_URL` | Required PostgreSQL application URL; use Neon's pooled endpoint with TLS |
 | `DIRECT_URL` | Required direct PostgreSQL endpoint for Prisma migration tooling, with TLS |
@@ -142,37 +155,44 @@ Admin passwords must have 12–72 characters, uppercase/lowercase, a digit and a
 symbol; placeholder passwords are rejected. Account registration requires 8–72
 characters. Login remains phone/password based; JWTs expire after seven days.
 
-Create an empty PostgreSQL database (or a Neon project/database). Copy Neon's
-pooled endpoint into `DATABASE_URL` and its direct endpoint into `DIRECT_URL`,
+### Database setup
+
+For Neon, copy the pooled endpoint into `DATABASE_URL` and its direct endpoint into `DIRECT_URL`,
 using the same database and role, with `sslmode=require`. Keep both values in
 private environment settings. URL-encode special characters in credentials.
 For local PostgreSQL, both variables may use the same direct endpoint.
 
-Initialize the database manually from `server/` before starting the API:
+Run the steps for your installation manually from `server/` with development
+dependencies installed. API startup does not run migrations or seed the database.
+Keep `DEMO_MODE` and `VITE_DEMO_MODE` unset or `false` in production.
+
+#### Fresh installation
+
+Start with an empty PostgreSQL database and both demo flags off. Set
+`ADMIN_EMAIL`, `ADMIN_PASSWORD` and the intended `ADMIN_PHONE`. Apply both
+migrations (`20261215000000_postgresql_baseline` and `20261229000000_listing_credit`),
+generate the Prisma client, then seed the configured admin once.
 
 ```sh
-npx prisma generate
 npx prisma migrate deploy
-# Configure ADMIN_EMAIL / ADMIN_PASSWORD / ADMIN_PHONE first:
+npx prisma generate
 npm run seed
 ```
 
-Run `npx prisma migrate deploy` as an explicit deployment step for every schema
-release, and `npm run seed` manually once per environment after configuring the
-admin credentials. Vercel cold starts, Render startup and Docker startup do not
-run either command. Use a controlled workstation or deployment job with the
-direct endpoint and all required server environment variables. Docker runtime
-installs omit development tooling, so run the deploy commands from a full server
-installation rather than relying on a runtime `npx` download.
+#### Upgrading an existing installation
 
-This baseline initializes an empty PostgreSQL database. It does not transfer
-existing data or migration bookkeeping from the former database. Preserve any
-existing data separately before choosing a cutover procedure.
+For an existing PostgreSQL installation with this project's migration history,
+apply only outstanding migrations and regenerate the client. These steps preserve
+existing accounts and passwords. Skip the seed step.
 
-By default, `npm run seed` creates only the configured admin if `ADMIN_PHONE` is
-unused. It preserves existing accounts and passwords and never deletes data.
-To opt in to sample data, set `DEMO_MODE=true` on the server before seeding an
-empty listings table. An unset flag or any other value leaves demo data off.
+```sh
+npx prisma migrate deploy
+npx prisma generate
+```
+
+The baseline does not import data or migration history from another database.
+
+### Local development
 
 Run in two terminals, both initially at `my-marketplace/`:
 
@@ -189,7 +209,12 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 
 ## Implemented workflows
 
-- Public search/filtering, property details, galleries and broker profiles.
+- Search by keyword, city, neighborhood, property type, sale or rent, minimum
+  rooms and price range. Sort by date or price within each boost tier. Share the
+  page URL to reopen the same filters and sort order.
+- Property details, galleries and broker profiles are public. Only logged-in
+  users with active accounts can see broker phone numbers. Broker email
+  addresses and license images are never public.
 - The new listings badge uses `GET /api/listings/new-count?since=<ISO timestamp>`.
   This public endpoint returns `{ success: true, count }` for active listings from
   active brokers approved strictly after `since`. Missing or invalid timestamps return HTTP 400.
@@ -200,11 +225,11 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 - Broker listing creation/editing/deletion, active/sold/rented status controls.
 - Separate listing moderation: pending/approved/rejected/hidden. Edits require
   review again; hidden listings cannot be republished by changing their sale status.
+  The broker dashboard shows only the owner's listings, with each moderation
+  status and any reason for rejection or hiding. Only the owner and admins can
+  see the reason.
 - Admin broker suspension/restoration, listing review and credit-request review.
-- Credits: creation costs one; boosts consume configured credits atomically with
-  the listing write. Insufficient funds return HTTP 402 without overspending.
-- Mobile layout uses a compact home hero and a collapsible listings filter; desktop
-  layout and filter behavior remain unchanged.
+- Mobile layout uses a compact home hero and a collapsible listings filter.
 - Manual Vodafone Cash and InstaPay requests are available when their account
   values are configured in hosting environment settings, never in code. Brokers
   transfer the package amount, submit the sender identifier and optional receipt,
@@ -216,6 +241,30 @@ If Vite chooses a different port, update `CORS_ORIGIN` and restart the API.
 - Public listing photos and private owner/admin-only licenses/receipts. Magic-byte
   and extension checks, upload limits and orphan cleanup are implemented.
 - Auth state refresh on startup, credit mutations, focus and every 15 seconds.
+
+### Listing credits and refunds
+
+Creating a listing costs one credit. Rejection alone gives no refund. Deleting
+an active, currently rejected listing returns one credit only if the owner has
+an unrefunded charge for it and it was never approved, sold or rented. Editing
+and resubmitting is free. Deleting during review gives no refund.
+
+### Listing boosts
+
+Only an active broker can boost their own approved, active listing. Ineligible
+requests cost nothing. The charge and listing update succeed or fail together.
+Insufficient credits for creation or a boost return HTTP 402.
+
+| Boost | Credits | Duration |
+| --- | ---: | ---: |
+| Top of search | 30 | 3 days |
+| Top of search | 60 | 7 days |
+| Featured badge | 20 | 7 days |
+| Premium | 80 | 7 days |
+
+Boost prices are hardcoded. To change them, update the backend charges in
+`server/src/lib/boost.js`, the frontend options in `src/components/BoostModal.jsx`
+and both languages of the chatbot FAQ in `src/chatbot/faq.js`.
 
 ## Architecture
 
@@ -264,21 +313,14 @@ that no test process is running. The test command enables Node's experimental
 module mocks to inject clients without changing production database/auth logic.
 Vite may report a non-fatal bundle-size warning.
 
-GitHub Actions runs both lint commands and both test suites on pushes and pull
-requests. Passing local tests does not mean the hosted workflow has already run.
-
-## Demo Deployment
+## Public Demo Only — Never Enable on a Buyer Production Deployment
 
 1. Import the Git repository into one free Vercel project. Set Root Directory to
    `my-marketplace`, framework preset to **Vite**, Node.js version to **22.x**,
    build command to `npm run build`, and output directory to `dist`.
-2. These steps configure an isolated demo instance, not a real production site.
-   `DEMO_MODE=true` enables demo accounts during seed and the server-side instant
-   demo-payment endpoint. `VITE_DEMO_MODE=true` before building shows demo login
-   controls and the demo payment option; the frontend flag alone does not enable
-   payment processing. Instant demo payments require both flags to be exactly
-   `true`. For real production, keep `DEMO_MODE=false` and `VITE_DEMO_MODE=false`
-   (or unset) so demo accounts and payments stay disabled.
+2. Use an isolated demo database. `DEMO_MODE=true` enables instant demo payments
+   through the API even if the frontend hides them. Build with `VITE_DEMO_MODE=true`
+   to show demo login controls and the server's demo payment option.
    Set the Vercel environment variables `DATABASE_URL` (Neon pooled endpoint),
    `DIRECT_URL` (Neon direct endpoint),
    `NODE_ENV=production`, `ENABLE_MOCK_PAYMENTS=false`, `DEMO_MODE=true`,
@@ -291,8 +333,11 @@ requests. Passing local tests does not mean the hosted workflow has already run.
    `CORS_ORIGIN` is not needed for same-origin requests. Leave `UPLOADS_DIR` unset
    to use `/tmp/uploads` in the function. Do not expose server secrets through
    variables prefixed with `VITE_`.
-3. Before deploying, run `npx prisma migrate deploy` and then `npm run seed`
-   manually from `server/` with this environment's database and admin settings.
+3. From `server/`, run `npx prisma migrate deploy` and `npx prisma generate`
+   with the demo database configured. Set `DEMO_MODE=true` in the seed environment
+   and run `npm run seed` with the demo admin settings.
+   **Never seed a production database with this flag. Turning it off later
+   leaves shared demo accounts and their passwords in place.**
    `TEST_DATABASE_URL` belongs only in a local/CI test environment and must point
    to a different disposable database; it is not needed by the hosted API.
 4. Deploy. `vercel.json` installs both applications' dependencies and generates
@@ -377,8 +422,9 @@ it does not treat the PostgreSQL database as a local file or print its URL.
 Warnings cannot prove mount durability. Verify your host's persistence and
 practice a provider-assisted recovery with a separate uploads restore.
 
-Each process limits each IP to 5 failed logins, 20 uploads and 60 assistant
-searches per 15 minutes, counted separately. Multiple instances need a shared
+Each process allows 10 registration attempts per IP per 15 minutes, shared by
+seeker and broker registration. Separate limits per IP in the same period allow
+5 failed logins, 20 uploads and 60 assistant searches. Multiple instances need a shared
 limiter. Only on Vercel do the limiters use a validated `x-real-ip` header;
 otherwise they use the socket IP. See [security configuration](server/SECURITY.md)
 before deploying behind another proxy.

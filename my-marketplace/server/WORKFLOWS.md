@@ -1,8 +1,11 @@
 # Core workflows
 
-Before pushing the reviewed code, run from `my-marketplace/server/` with the
-intended deployment database configured. Inspect the first read-only status:
-only `20261229000000_listing_credit` should be pending (a pending migration
+## Upgrading from the PostgreSQL baseline
+
+For a fresh installation, follow the [README](../README.md#fresh-installation).
+For an upgrade from the baseline, run these checks from `my-marketplace/server/`
+with the intended deployment database configured. Inspect the first status.
+Only `20261229000000_listing_credit` should be pending (a pending migration
 can give a nonzero exit). Stop for unexpected history, drift or errors.
 
     npx prisma migrate status
@@ -15,7 +18,9 @@ pushing. Drain older writers at cutover so they cannot miss an approval on a
 new charge. Do not seed, reset, or backfill. The deployment also regenerates
 the client. Listings created by the older version have no charge record.
 
-The additive moderation migration preserves approval for existing listings.
+## Listing moderation
+
+The listing credit migration leaves existing moderation decisions unchanged.
 New listings await review. Edits return a listing to pending review, except
 hidden listings remain hidden. Approval/rejection/hiding never changes its
 sale/rental status. Only approved listings from active brokers appear publicly.
@@ -67,8 +72,11 @@ only when all writers record approvals again. No balance adjustment is needed.
 - `PATCH /api/admin/listings/:id/moderation` with
   `{ "action": "approve|reject|hide", "reason": "optional, max 500 characters" }`.
 
-Responses expose `moderation_status` and `moderation_reason`. Suspended brokers
-lose authenticated access immediately because middleware reloads account status
+Public listing and broker profile responses include `moderation_status` for
+listings. Only the owner and admins receive `moderation_reason` through their
+respective endpoints.
+
+Suspended brokers lose access because middleware reloads account status
 on every request. Their profile and listings disappear from public endpoints.
 
 ## Messaging (conversation participants only)

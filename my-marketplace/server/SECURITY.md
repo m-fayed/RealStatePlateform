@@ -12,20 +12,22 @@ than inventing a password. Rotating this secret invalidates existing JWTs.
 Production startup and `npm run seed` require `ADMIN_EMAIL` and
 `ADMIN_PASSWORD`. Use a valid email and a non-placeholder password of 12–72
 characters containing uppercase/lowercase letters, a digit and a symbol.
-Seed never prints the password. `ADMIN_PHONE` still controls phone-based login;
-`ADMIN_NAME` is optional. Production startup validates credentials but does not
-run seed or change any database accounts. Rotate previously seeded credentials
-by explicitly rerunning seed with the intended phone and new credentials.
+Seed looks up `ADMIN_PHONE` and sets the password only when creating the admin.
+`ADMIN_NAME` is optional. Production startup validates the settings. Changing
+`ADMIN_PASSWORD` and restarting the API or rerunning seed leaves existing
+passwords unchanged. The package provides no built-in command or API to rotate
+an existing admin password.
 
 Registration passwords require at least 8 characters. JWT expiration remains
 7 days. Login permits at most five failed attempts per IP within 15 minutes;
-successful logins do not consume an attempt. Uploads allow 20 requests and
+successful logins do not consume an attempt. Seeker and broker registration
+share 10 attempts per IP per 15 minutes. Uploads allow 20 requests and
 assistant listing searches allow 60 requests per IP per 15 minutes, counted
 separately. Limits reserve in-flight attempts and return HTTP 429 with
 `Retry-After`. These counters are process-local and reset on restart.
 Multi-instance deployments need a shared limiter store.
 
-All three limiters use `x-real-ip` only when the Vercel platform sets `VERCEL`
+All four limiters use `x-real-ip` only when the Vercel platform sets `VERCEL`
 to `1` and the header is a valid IPv4 or IPv6 address. Otherwise, including
 when the header is missing or invalid, they use `req.ip` (the socket IP).
 Express `trust proxy` remains disabled. The limiters ignore `X-Forwarded-For`.
@@ -76,10 +78,10 @@ credentials in frontend `VITE_` variables, code, logs or version control.
 `TEST_DATABASE_URL` must identify a separate disposable database; test fixtures
 create and drop random schemas there, including seed regression fixtures.
 
-Apply `npx prisma migrate deploy` and run `npm run seed` manually from a full
-`server/` installation with the correct environment before starting a release.
-Neither the serverless adapter nor the Render/Docker startup runs migrations or
-seed. Seed preserves existing accounts/passwords and retains its demo gating.
+From a full `server/` installation, run `npx prisma migrate deploy` followed by
+`npx prisma generate`. On a fresh production database only, keep demo mode off
+and run `npm run seed` once to create the configured admin. Skip seeding on
+upgrades. API startup runs neither migrations nor seed.
 
 Use the database hosting provider's backups (e.g. Neon), including its documented
 restore procedure and plan retention limits. `npm run backup` and `npm run restore`
